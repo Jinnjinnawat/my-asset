@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router'
 import { useState, type FormEvent } from 'react'
 import {
   Alert,
@@ -19,6 +20,11 @@ import VisibilityOutlined from '@mui/icons-material/VisibilityOutlined'
 import VisibilityOffOutlined from '@mui/icons-material/VisibilityOffOutlined'
 import '../../../App.css'
 
+const MOCK_USER = {
+  email: 'admin@hospital.go.th',
+  password: 'demo1234',
+}
+
 export default function Login() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -26,12 +32,12 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-
+  const navigate = useNavigate()
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     setError('')
     setNotice('')
-
+    
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setError('กรุณากรอกอีเมลให้ถูกต้อง')
       document.getElementById('login-email')?.focus()
@@ -42,8 +48,19 @@ export default function Login() {
       document.getElementById('login-password')?.focus()
       return
     }
+    if (email.trim().toLowerCase() !== MOCK_USER.email || password !== MOCK_USER.password) {
+      setError('อีเมลหรือรหัสผ่านไม่ถูกต้อง (บัญชีทดลอง: admin@hospital.go.th / demo1234)')
+      return
+    }
 
-    setNotice('แบบฟอร์มพร้อมแล้ว แต่ระบบยืนยันตัวตนยังไม่ได้เชื่อมต่อ กรุณาติดต่อผู้ดูแลระบบ')
+    if (remember) {
+      localStorage.setItem('mock-auth-user', MOCK_USER.email)
+      sessionStorage.removeItem('mock-auth-user')
+    } else {
+      localStorage.removeItem('mock-auth-user')
+      sessionStorage.setItem('mock-auth-user', MOCK_USER.email)
+    }
+    navigate('/home')
   }
 
   return (
@@ -91,7 +108,7 @@ export default function Login() {
             <Box className="login-card-heading">
               <Typography className="login-card-kicker">ยินดีต้อนรับ</Typography>
               <Typography component="h2" id="login-heading" className="login-card-title">เข้าสู่ระบบ</Typography>
-              <Typography className="login-card-description">กรอกข้อมูลบัญชีเจ้าหน้าที่เพื่อดำเนินการต่อ</Typography>
+              <Typography className="login-card-description">บัญชีทดลอง: admin@hospital.go.th · รหัสผ่าน: demo1234</Typography>
             </Box>
 
             <Box component="form" noValidate onSubmit={handleSubmit} className="login-form">
