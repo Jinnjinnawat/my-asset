@@ -20,13 +20,17 @@ The existing MUI theme in `src/App.tsx` is the runtime source of truth. This doc
 | Body and Thai | IBM Plex Sans Thai | `theme.typography.fontFamily` |
 | Asset identifiers | Source Code Pro | `.mono` in `src/App.css` |
 
+## UI framework
+
+- UI library: MUI (Material UI). Use MUI components and the shared theme in `src/App.tsx` as the foundation for interface elements and interactions.
+
 ## Layout and components
 
 - Product pages use a restrained warm-white canvas, white outlined work surfaces, and a deep red action color.
 - The shared content width is 1440px with 32px desktop gutters and 16px mobile gutters.
 - Cards use 10–12px corners; controls use 8px corners. Prefer thin warm dividers to shadows.
 - Keep form labels and instructions in Thai, with familiar English product names and equipment identifiers where useful.
-- MUI is the component and interaction system. Extend the app theme rather than introducing a second visual system.
+- Extend the MUI theme rather than introducing a second visual system.
 - Responsive layouts must remain usable from 320px. Preserve visible keyboard focus and reduced-motion preferences.
 
 ## Login page

@@ -1,12 +1,12 @@
 import { useMemo, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import {
-  Alert, Box, Button, Chip, Dialog, DialogActions,
+  Alert, Box, Button, Dialog, DialogActions,
   DialogContent, DialogTitle, Divider, IconButton, InputAdornment, Menu, MenuItem,
   Paper, Stack as MuiStack, Tab, Tabs, TextField, Typography,
   type SxProps, type Theme,
 } from '@mui/material'
-import SearchRounded from '@mui/icons-material/SearchRounded'
 import DevicesRounded from '@mui/icons-material/DevicesRounded'
+import SearchRounded from '@mui/icons-material/SearchRounded'
 import MoreHorizRounded from '@mui/icons-material/MoreHorizRounded'
 import LocationOnOutlined from '@mui/icons-material/LocationOnOutlined'
 import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded'
@@ -15,7 +15,8 @@ import CloseRounded from '@mui/icons-material/CloseRounded'
 import RestartAltRounded from '@mui/icons-material/RestartAltRounded'
 import Navbar from '../../../components/Navbar'
 import '../../../App.css'
-
+import AddFrom from '../components/AddFrom'
+import Tableasset, { AssetStatusChip, type Equipment, type HistoryEntry } from '../components/Tableasset'
 type FlexProps = {
   direction?: string | Record<string, string>; spacing?: number; gap?: number
   alignItems?: string | Record<string, string>; justifyContent?: string | Record<string, string>
@@ -25,13 +26,6 @@ type FlexProps = {
 function Stack({ direction = 'column', spacing = 0, gap, alignItems, justifyContent, flexWrap, minWidth, sx, children, ...props }: FlexProps) {
   const layoutSx = { display: 'flex', flexDirection: direction, gap: gap ?? spacing, alignItems, justifyContent, flexWrap, minWidth, ...sx as object } as SxProps<Theme>
   return <MuiStack {...props} sx={layoutSx}>{children}</MuiStack>
-}
-
-type HistoryEntry = { department: string; building: string; floor: string; room: string; holder: string; at: string; by: string }
-type Equipment = {
-  id: string; assetCode: string; serial: string; type: 'Notebook' | 'All-in-One'; model: string
-  status: 'ใช้งานปกติ' | 'สำรองคลัง IT'; department: string; building: string; floor: string
-  room: string; holder: string; updatedAt: string; history: HistoryEntry[]
 }
 
 const stamp = (date: string) => date
@@ -51,6 +45,7 @@ const emptyForm = { assetCode: '', serial: '', type: 'Notebook' as Equipment['ty
 const formatNow = () => new Intl.DateTimeFormat('th-TH-u-ca-buddhist', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).replace(',', '')
 
 function Home() {
+  const [addFormOpen, setAddFormOpen] = useState(false)
   const [equipment, setEquipment] = useState(initialEquipment)
   const [selectedId, setSelectedId] = useState('eq-1')
   const [query, setQuery] = useState('')
@@ -109,10 +104,9 @@ function Home() {
     }
     setDialog(null)
   }
-
   return <>
     <Box className="app-shell">
-      <Navbar onAddEquipment={() => { setAssetForm(emptyForm); setDialog('add') }} />
+      <Navbar onAddEquipment={() => setAddFormOpen(true)} />
       <Box component="main" className="workspace">
         <Paper variant="outlined" className="search-panel">
           <Box className="search-row"><TextField fullWidth value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ค้นหารหัสครุภัณฑ์, Serial Number หรือหน่วยงาน" slotProps={{ htmlInput: { 'aria-label': 'ค้นหาอุปกรณ์' }, input: { startAdornment: <InputAdornment position="start"><SearchRounded color="action" /></InputAdornment> } }} />
@@ -126,25 +120,10 @@ function Home() {
 
         {notice && <Alert severity="success" onClose={() => setNotice('')} className="notice">{notice}</Alert>}
         <Box className="content-grid">
-          <Paper variant="outlined" className="equipment-panel">
-            <Box className="panel-heading"><Box><Typography variant="h6" className="section-title">ทะเบียนอุปกรณ์</Typography><Typography variant="body2" color="text.secondary">รายการอุปกรณ์ที่ลงทะเบียนในระบบ</Typography></Box><Chip size="small" label={`${filtered.length} รายการ`} className="count-chip" /></Box>
-            {filtered.length === 0 ? <Box className="empty-state"><SearchRounded /><Typography variant="subtitle1">ไม่พบอุปกรณ์ที่ค้นหา</Typography><Typography variant="body2" color="text.secondary">ลองค้นหาด้วยรหัสครุภัณฑ์หรือชื่อหน่วยงานอื่น</Typography></Box> : <Box>
-              <Box className="desktop-table-wrap"><table className="equipment-table"><thead><tr><th>รหัสครุภัณฑ์ / Serial Number</th><th>ประเภท / รุ่น</th><th>ตำแหน่งปัจจุบัน</th><th>อัปเดตล่าสุด</th><th aria-label="เมนู" /></tr></thead><tbody>{filtered.map((item) => <tr key={item.id} onClick={() => selectEquipment(item.id)} className={selected?.id === item.id ? 'selected-row' : ''}>
-                <td><Typography className={`asset-code mono ${selected?.id === item.id ? 'active-code' : ''}`}>{item.assetCode}</Typography><Typography className="serial mono">SN: {item.serial}</Typography></td>
-                <td><Typography className="table-main">{item.type}</Typography><Typography className="table-secondary">{item.model}</Typography></td>
-                <td><Typography className="table-main">{item.department}</Typography><Typography className="table-secondary">{item.building} · {item.floor} · {item.room}</Typography></td>
-                <td><Typography className="table-date mono">{item.updatedAt}</Typography></td>
-                <td><IconButton size="small" aria-label={`เมนู ${item.assetCode}`} onClick={(event) => openMenu(event, item)}><MoreHorizRounded /></IconButton></td>
-              </tr>)}</tbody></table></Box>
-              <Stack className="mobile-list" spacing={1}>{filtered.map((item) => <Paper key={item.id} variant="outlined" onClick={() => selectEquipment(item.id)} className={`equipment-card ${selected?.id === item.id ? 'selected-card' : ''}`}>
-                <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1}><Box><Typography className="asset-code mono">{item.assetCode}</Typography><Typography className="serial mono">SN: {item.serial}</Typography></Box><Stack direction="row" gap={0.5} alignItems="center"><StatusChip item={item} /><IconButton size="small" aria-label={`เมนู ${item.assetCode}`} onClick={(event) => openMenu(event, item)}><MoreHorizRounded /></IconButton></Stack></Stack>
-                <Typography className="table-main card-department">{item.department}</Typography><Typography className="table-secondary">{item.building} · {item.floor} · {item.room}</Typography><Stack direction="row" justifyContent="space-between" gap={1} className="card-foot"><Typography className="table-secondary">{item.type} · {item.model}</Typography><Typography className="table-date mono">{item.updatedAt}</Typography></Stack>
-              </Paper>)}</Stack>
-            </Box>}
-          </Paper>
+          <Tableasset equipment={filtered} selectedId={selected?.id} onSelect={selectEquipment} onOpenMenu={openMenu} />
 
           {selected ? <Paper variant="outlined" className="inspector-panel">
-            <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1}><Box><Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}><Typography variant="h6" className="inspector-code mono">{selected.assetCode}</Typography><StatusChip item={selected} /></Stack><Typography className="serial mono inspector-serial">Serial Number: {selected.serial}</Typography><Typography variant="body2" className="inspector-model">{selected.type} · {selected.model}</Typography></Box><IconButton className="inspector-menu" aria-label="เมนูอุปกรณ์" onClick={(event) => openMenu(event, selected)}><MoreHorizRounded /></IconButton></Stack>
+            <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1}><Box><Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}><Typography variant="h6" className="inspector-code mono">{selected.assetCode}</Typography><AssetStatusChip item={selected} /></Stack><Typography className="serial mono inspector-serial">Serial Number: {selected.serial}</Typography><Typography variant="body2" className="inspector-model">{selected.type} · {selected.model}</Typography></Box><IconButton className="inspector-menu" aria-label="เมนูอุปกรณ์" onClick={(event) => openMenu(event, selected)}><MoreHorizRounded /></IconButton></Stack>
             <Divider />
             <Box className="location-card"><Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}><Typography className="location-label"><LocationOnOutlined fontSize="small" />ตำแหน่งปัจจุบัน</Typography><Typography className="table-date mono">{selected.updatedAt}</Typography></Stack><Typography className="location-department">{selected.department}</Typography><Typography variant="body2" color="text.secondary">{selected.building} · {selected.floor} · {selected.room}</Typography><Stack direction="row" alignItems="center" gap={0.75} className="holder-line"><PersonOutlineRounded fontSize="small" /><Typography variant="body2">ผู้รับผิดชอบ: {selected.holder}</Typography></Stack></Box>
             <Button fullWidth variant="contained" startIcon={<MoveDownRounded />} onClick={() => setMoveOpen((open) => !open)}>{moveOpen ? 'ซ่อนแบบฟอร์มบันทึกย้าย' : 'บันทึกการย้ายตำแหน่ง'}</Button>
@@ -161,13 +140,24 @@ function Home() {
     </Box>
 
     <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={closeMenu} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}><MenuItem onClick={editEquipment}>แก้ไขข้อมูล</MenuItem><MenuItem onClick={deleteEquipment} className="delete-menu-item">ลบรายการ</MenuItem></Menu>
-    <Dialog open={Boolean(dialog)} onClose={() => setDialog(null)} fullWidth maxWidth="sm"><Box component="form" onSubmit={handleSaveAsset}><DialogTitle className="dialog-title">{dialog === 'edit' ? 'แก้ไขข้อมูลอุปกรณ์' : 'เพิ่มอุปกรณ์ใหม่'}<IconButton onClick={() => setDialog(null)} aria-label="ปิด" className="dialog-close"><CloseRounded /></IconButton></DialogTitle><DialogContent className="dialog-content"><Stack spacing={2} sx={{ pt: 1 }}><Box className="form-two-cols"><TextField required label="รหัสครุภัณฑ์" value={assetForm.assetCode} onChange={(e) => setAssetForm({ ...assetForm, assetCode: e.target.value })} /><TextField required label="Serial Number" value={assetForm.serial} onChange={(e) => setAssetForm({ ...assetForm, serial: e.target.value })} /><TextField select label="ประเภท" value={assetForm.type} onChange={(e) => setAssetForm({ ...assetForm, type: e.target.value as Equipment['type'] })}><MenuItem value="Notebook">Notebook</MenuItem><MenuItem value="All-in-One">All-in-One</MenuItem></TextField><TextField required label="รุ่น" value={assetForm.model} onChange={(e) => setAssetForm({ ...assetForm, model: e.target.value })} /><TextField required label="หน่วยงาน" value={assetForm.department} onChange={(e) => setAssetForm({ ...assetForm, department: e.target.value })} /><TextField required label="อาคาร" value={assetForm.building} onChange={(e) => setAssetForm({ ...assetForm, building: e.target.value })} /><TextField required label="ชั้น" value={assetForm.floor} onChange={(e) => setAssetForm({ ...assetForm, floor: e.target.value })} /><TextField label="ห้อง" value={assetForm.room} onChange={(e) => setAssetForm({ ...assetForm, room: e.target.value })} /></Box><TextField label="ผู้รับผิดชอบ" value={assetForm.holder} onChange={(e) => setAssetForm({ ...assetForm, holder: e.target.value })} /></Stack></DialogContent><DialogActions className="dialog-actions"><Button onClick={() => setDialog(null)} color="inherit">ยกเลิก</Button><Button type="submit" variant="contained">{dialog === 'edit' ? 'บันทึกข้อมูล' : 'เพิ่มอุปกรณ์'}</Button></DialogActions></Box></Dialog>
-    </>
-}
-
-function StatusChip({ item }: { item: Equipment }) {
-  const stored = item.status === 'สำรองคลัง IT'
-  return <Chip size="small" label={item.status} className={`status-chip ${stored ? 'status-warning' : 'status-success'}`} />
+   <Dialog
+      open={addFormOpen}
+      onClose={() => setAddFormOpen(false)}
+      fullWidth
+      maxWidth="md"
+    >
+      <DialogContent sx={{ p: { xs: 1.5, sm: 3 } }}>
+        <AddFrom
+          onClose={() => setAddFormOpen(false)}
+          onSubmit={(_values) => {
+            // เพิ่ม values เข้า state รายการอุปกรณ์ตรงนี้
+            setAddFormOpen(false)
+          }}
+        />
+      </DialogContent>
+    </Dialog>
+  </>
+    
 }
 
 export default Home

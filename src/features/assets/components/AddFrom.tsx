@@ -7,12 +7,30 @@ import {
   IconButton,
   MenuItem,
   Paper,
-  Stack,
+  Stack as MuiStack,
+  type SxProps,
+  type Theme,
   TextField,
   Typography,
 } from '@mui/material'
 import AddBoxOutlined from '@mui/icons-material/AddBoxOutlined'
 import CloseRounded from '@mui/icons-material/CloseRounded'
+import type { ReactNode } from 'react'
+
+type FlexStackProps = {
+  direction?: string | Record<string, string>
+  spacing?: number
+  gap?: number
+  alignItems?: string | Record<string, string>
+  justifyContent?: string | Record<string, string>
+  sx?: SxProps<Theme>
+  children?: ReactNode
+}
+
+function Stack({ direction = 'column', spacing = 0, gap, alignItems, justifyContent, sx, children }: FlexStackProps) {
+  const layoutSx = { display: 'flex', flexDirection: direction, gap: gap ?? spacing, alignItems, justifyContent, ...sx as object } as SxProps<Theme>
+  return <MuiStack sx={layoutSx}>{children}</MuiStack>
+}
 
 export type AddFromValues = {
   assetCode: string
@@ -69,7 +87,7 @@ export default function AddFrom({ onSubmit, onClose }: AddFromProps) {
       component="section"
       variant="outlined"
       aria-labelledby="add-equipment-title"
-      sx={{ width: '100%', p: { xs: 2, sm: 3 }, borderColor: 'divider' }}
+      sx={{ width: '100%', p: { xs: 2, sm: 3 }, borderColor: 'divider', position: 'relative' }}
     >
       <Stack spacing={2}>
         <Stack direction="row" alignItems="center" justifyContent="space-between" gap={1}>
@@ -81,7 +99,7 @@ export default function AddFrom({ onSubmit, onClose }: AddFromProps) {
               เพิ่มอุปกรณ์ใหม่เข้าระบบ
             </Typography>
           </Stack>
-          {onClose && <IconButton aria-label="ปิดหน้าต่าง" onClick={onClose} size="small"><CloseRounded /></IconButton>}
+          {onClose && <IconButton aria-label="ปิดหน้าต่าง" onClick={onClose} size="small" sx={{ position: 'absolute', top: 8, right: 8 }}><CloseRounded /></IconButton>}
         </Stack>
 
         <Divider />
