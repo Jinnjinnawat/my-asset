@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import {
   Alert, Box, Button, Dialog,
   DialogContent, DialogTitle, InputAdornment, Menu, MenuItem,
@@ -43,6 +43,8 @@ const formatNow = () => new Intl.DateTimeFormat('th-TH-u-ca-buddhist', { day: '2
 function Home() {
   const [addFormOpen, setAddFormOpen] = useState(false)
   const [equipment, setEquipment] = useState(initialEquipment)
+  const [loadingDevices, setLoadingDevices] = useState(true)
+  const [deviceError, setDeviceError] = useState('')
   const [selectedId, setSelectedId] = useState('eq-1')
   const [query, setQuery] = useState('')
   const [typeFilter, setTypeFilter] = useState('all')
@@ -55,6 +57,46 @@ function Home() {
   const [menuId, setMenuId] = useState<string | null>(null)
   const [statusId, setStatusId] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
+
+  useEffect(() => {
+    let active = true
+    fetch('/api/device')
+      .then(async (response) => {
+        const body = await response.json()
+        if (!response.ok) throw new Error(body.error || 'โหลดข้อมูลอุปกรณ์ไม่สำเร็จ')
+        return body as Record<string, unknown>[]
+      })
+      .then((rows) => {
+        if (!active) return
+        const devices: Equipment[] = rows.map((row) => {
+          const location = String(row.current_location_id ?? 'ไม่ระบุตำแหน่ง')
+          const type = String(row.device_type ?? 'อุปกรณ์')
+          const updatedAt = String(row.current_location_updated_at ?? row.updated_at ?? row.created_at ?? '-')
+          return {
+            id: String(row.device_id ?? row.id ?? ''),
+            assetCode: String(row.device_id ?? row.asset_code ?? row.id ?? '-'),
+            serial: String(row.serial_number ?? row.serial ?? '-'),
+            type: (type === 'Notebook' || type === 'All-in-One' ? type : 'Notebook'),
+            model: String(row.model ?? row.device_type ?? 'ไม่ระบุรุ่น'),
+            status: 'ใช้งานปกติ',
+            department: location,
+            building: '-', floor: '-', room: '-', holder: '-', updatedAt,
+            history: [],
+          }
+        })
+        setEquipment(devices)
+        setSelectedId(devices[0]?.id ?? '')
+        setDeviceError('')
+      })
+      .catch((error: unknown) => {
+        if (!active) return
+        setEquipment([])
+        setSelectedId('')
+        setDeviceError(error instanceof Error ? error.message : 'เชื่อมต่อ API ไม่สำเร็จ')
+      })
+      .finally(() => { if (active) setLoadingDevices(false) })
+    return () => { active = false }
+  }, [])
 
   const filtered = useMemo(() => equipment.filter((item) => {
     const term = query.trim().toLocaleLowerCase()
@@ -117,6 +159,8 @@ function Home() {
         </Paper>
 
         {notice && <Alert severity="success" onClose={() => setNotice('')} className="notice">{notice}</Alert>}
+        {deviceError && <Alert severity="error" className="notice">{deviceError}</Alert>}
+        {loadingDevices && <Alert severity="info" className="notice">กำลังโหลดข้อมูลจาก SQLite…</Alert>}
         <Box className="content-grid">
           <Tableasset equipment={filtered} selectedId={selected?.id} onSelect={selectEquipment} onOpenMenu={openMenu} />
 
