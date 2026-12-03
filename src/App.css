@@ -6,7 +6,7 @@
 .brand-title { font-size: 18px !important; font-weight: 600 !important; line-height: 1.4 !important; }
 .brand-subtitle { color: #5b403d; font-size: 13px !important; }
 .add-button { padding: 9px 16px !important; white-space: nowrap; }
-.workspace { width: min(1440px, 100%); margin: 0 auto; padding: 24px 32px 40px; display: flex; flex-direction: column; gap: 20px; }
+.workspace { width: 100%; min-height: calc(100vh - 76px); margin: 0; padding: 24px 32px 40px; display: flex; flex-direction: column; gap: 20px; }
 .search-panel { padding: 20px 24px 12px; display: flex; flex-direction: column; gap: 12px; }
 .search-row { display: flex; align-items: center; gap: 12px; }
 .search-row .MuiOutlinedInput-root { min-height: 46px; }
@@ -14,8 +14,9 @@
 .type-tabs { min-height: 40px !important; }
 .type-tabs .MuiTab-root { min-height: 40px; min-width: unset; padding: 8px 16px; font-size: 13px; }
 .type-tabs .MuiTabs-indicator { height: 3px; border-radius: 3px 3px 0 0; }
-.content-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(360px, 0.92fr); gap: 20px; align-items: start; }
+.content-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: stretch; flex: 1; }
 .equipment-panel, .inspector-panel { min-width: 0; padding: 20px; }
+.equipment-panel { width: 100%; min-height: 100%; }
 .panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
 .section-title { font-weight: 600 !important; font-size: 16px !important; }
 .count-chip { color: #5b403d !important; background: #f5f3f3 !important; font-size: 12px !important; }
@@ -130,7 +131,7 @@
 .login-page .MuiButton-root:focus-visible, .login-page .MuiIconButton-root:focus-visible, .login-page .MuiCheckbox-root:focus-visible { outline: 3px solid #c77b79; outline-offset: 2px; }
 
 @media (max-width: 1000px) {
-  .content-grid { grid-template-columns: minmax(0, 1.25fr) minmax(330px, 0.9fr); gap: 14px; }
+  .content-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .workspace { padding-inline: 20px; }
   .topbar-inner { padding-inline: 20px !important; }
   .equipment-panel, .inspector-panel { padding: 16px; }

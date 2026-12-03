@@ -1,22 +1,18 @@
 import { useMemo, useState, type FormEvent, type MouseEvent, type ReactNode } from 'react'
 import {
-  Alert, Box, Button, Dialog, DialogActions,
-  DialogContent, DialogTitle, Divider, IconButton, InputAdornment, Menu, MenuItem,
+  Alert, Box, Button, Dialog,
+  DialogContent, DialogTitle, InputAdornment, Menu, MenuItem,
   Paper, Stack as MuiStack, Tab, Tabs, TextField, Typography,
   type SxProps, type Theme,
 } from '@mui/material'
 import DevicesRounded from '@mui/icons-material/DevicesRounded'
 import SearchRounded from '@mui/icons-material/SearchRounded'
-import MoreHorizRounded from '@mui/icons-material/MoreHorizRounded'
-import LocationOnOutlined from '@mui/icons-material/LocationOnOutlined'
-import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded'
-import MoveDownRounded from '@mui/icons-material/MoveDownRounded'
-import CloseRounded from '@mui/icons-material/CloseRounded'
 import RestartAltRounded from '@mui/icons-material/RestartAltRounded'
 import Navbar from '../../../components/Navbar'
 import '../../../App.css'
 import AddFrom from '../components/AddFrom'
-import Tableasset, { AssetStatusChip, type Equipment, type HistoryEntry } from '../components/Tableasset'
+import Tableasset, { type Equipment, type HistoryEntry } from '../components/Tableasset'
+import InspectorPanel from '../components/Log'
 type FlexProps = {
   direction?: string | Record<string, string>; spacing?: number; gap?: number
   alignItems?: string | Record<string, string>; justifyContent?: string | Record<string, string>
@@ -57,6 +53,7 @@ function Home() {
   const [assetForm, setAssetForm] = useState(emptyForm)
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null)
   const [menuId, setMenuId] = useState<string | null>(null)
+  const [statusId, setStatusId] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
 
   const filtered = useMemo(() => equipment.filter((item) => {
@@ -104,6 +101,7 @@ function Home() {
     }
     setDialog(null)
   }
+  void handleSaveAsset
   return <>
     <Box className="app-shell">
       <Navbar onAddEquipment={() => setAddFormOpen(true)} />
@@ -122,25 +120,26 @@ function Home() {
         <Box className="content-grid">
           <Tableasset equipment={filtered} selectedId={selected?.id} onSelect={selectEquipment} onOpenMenu={openMenu} />
 
-          {selected ? <Paper variant="outlined" className="inspector-panel">
-            <Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1}><Box><Stack direction="row" alignItems="center" flexWrap="wrap" gap={1}><Typography variant="h6" className="inspector-code mono">{selected.assetCode}</Typography><AssetStatusChip item={selected} /></Stack><Typography className="serial mono inspector-serial">Serial Number: {selected.serial}</Typography><Typography variant="body2" className="inspector-model">{selected.type} · {selected.model}</Typography></Box><IconButton className="inspector-menu" aria-label="เมนูอุปกรณ์" onClick={(event) => openMenu(event, selected)}><MoreHorizRounded /></IconButton></Stack>
-            <Divider />
-            <Box className="location-card"><Stack direction="row" justifyContent="space-between" alignItems="center" gap={1}><Typography className="location-label"><LocationOnOutlined fontSize="small" />ตำแหน่งปัจจุบัน</Typography><Typography className="table-date mono">{selected.updatedAt}</Typography></Stack><Typography className="location-department">{selected.department}</Typography><Typography variant="body2" color="text.secondary">{selected.building} · {selected.floor} · {selected.room}</Typography><Stack direction="row" alignItems="center" gap={0.75} className="holder-line"><PersonOutlineRounded fontSize="small" /><Typography variant="body2">ผู้รับผิดชอบ: {selected.holder}</Typography></Stack></Box>
-            <Button fullWidth variant="contained" startIcon={<MoveDownRounded />} onClick={() => setMoveOpen((open) => !open)}>{moveOpen ? 'ซ่อนแบบฟอร์มบันทึกย้าย' : 'บันทึกการย้ายตำแหน่ง'}</Button>
-            {moveOpen && <Box component="form" onSubmit={handleMove} className="move-form"><Typography variant="subtitle2" className="form-heading">ระบุตำแหน่งใหม่</Typography><TextField required size="small" label="หน่วยงานใหม่" placeholder="เช่น หอผู้ป่วยใน 6B" value={moveForm.department} onChange={(e) => setMoveForm({ ...moveForm, department: e.target.value })} />
-              <Box className="form-two-cols"><TextField required size="small" label="อาคาร" value={moveForm.building} onChange={(e) => setMoveForm({ ...moveForm, building: e.target.value })} /><TextField required size="small" label="ชั้น" value={moveForm.floor} onChange={(e) => setMoveForm({ ...moveForm, floor: e.target.value })} /><TextField size="small" label="ห้อง" value={moveForm.room} onChange={(e) => setMoveForm({ ...moveForm, room: e.target.value })} /><TextField size="small" label="ผู้รับผิดชอบ" value={moveForm.holder} onChange={(e) => setMoveForm({ ...moveForm, holder: e.target.value })} /></Box>
-              <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'stretch', sm: 'center' }} gap={1}><Typography variant="caption" color="text.secondary">ระบบบันทึกวันและเวลาปัจจุบันอัตโนมัติ</Typography><Button type="submit" variant="contained">ยืนยันการย้าย</Button></Stack>
-            </Box>}
-            <Box className="history-section"><Stack direction="row" justifyContent="space-between" alignItems="center"><Typography variant="subtitle1" className="section-title">ประวัติตำแหน่ง</Typography><Typography variant="caption" color="text.secondary">{selected.history.length} รายการ</Typography></Stack>
-              <Box component="ol" className="timeline">{selected.history.map((entry, index) => <Box component="li" key={`${entry.at}-${index}`} className="timeline-item"><Box className={`timeline-dot ${index === 0 ? 'latest' : ''}`} /><Box className="timeline-content"><Stack direction="row" justifyContent="space-between" alignItems="flex-start" gap={1} flexWrap="wrap"><Typography variant="body2" className="timeline-department">{entry.department}</Typography><Typography className="table-date mono">{entry.at}</Typography></Stack><Typography variant="body2" color="text.secondary">{entry.building} · {entry.floor}{entry.room && entry.room !== 'ไม่ระบุ' ? ` · ${entry.room}` : ''}</Typography><Typography variant="caption" color="text.secondary">ผู้รับผิดชอบ: {entry.holder} · บันทึกโดย {entry.by}</Typography></Box></Box>)}</Box>
-            </Box>
-          </Paper> : <Paper variant="outlined" className="no-selection"><DevicesRounded /><Typography variant="h6">เลือกอุปกรณ์เพื่อดูรายละเอียด</Typography><Typography variant="body2" color="text.secondary">รายละเอียดตำแหน่งและประวัติการย้ายจะแสดงที่นี่</Typography></Paper>}
+          {filtered.length === 0 && <Paper variant="outlined" className="no-selection"><DevicesRounded /><Typography variant="h6">ไม่พบอุปกรณ์ที่ค้นหา</Typography><Typography variant="body2" color="text.secondary">ปรับคำค้นหาหรือตัวกรองเพื่อดูรายการ</Typography></Paper>}
         </Box>
       </Box>
     </Box>
 
-    <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={closeMenu} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}><MenuItem onClick={editEquipment}>แก้ไขข้อมูล</MenuItem><MenuItem onClick={deleteEquipment} className="delete-menu-item">ลบรายการ</MenuItem></Menu>
-   <Dialog
+    <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={closeMenu} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }} transformOrigin={{ vertical: 'top', horizontal: 'right' }}><MenuItem onClick={() => { setStatusId(menuId); setSelectedId(menuId ?? selectedId); closeMenu() }}>ดูสถานะ</MenuItem><MenuItem onClick={editEquipment}>แก้ไขข้อมูล</MenuItem><MenuItem onClick={deleteEquipment} className="delete-menu-item">ลบรายการ</MenuItem></Menu>
+    <Dialog open={Boolean(statusId)} onClose={() => { setStatusId(null); setMoveOpen(false) }} fullWidth maxWidth="md">
+      <DialogTitle>สถานะและประวัติตำแหน่ง</DialogTitle>
+      <DialogContent dividers>
+        {equipment.find((item) => item.id === statusId) && <InspectorPanel
+          item={equipment.find((item) => item.id === statusId)!}
+          moveForm={moveForm}
+          moveOpen={moveOpen}
+          onMoveFormChange={setMoveForm}
+          onToggleMove={() => setMoveOpen((open) => !open)}
+          onMove={(event) => { handleMove(event); setStatusId(null) }}
+        />}
+      </DialogContent>
+    </Dialog>
+    <Dialog
       open={addFormOpen}
       onClose={() => setAddFormOpen(false)}
       fullWidth
