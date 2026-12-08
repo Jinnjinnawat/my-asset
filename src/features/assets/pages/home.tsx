@@ -114,13 +114,25 @@ function Home() {
     if (!item) return
     setEditId(item.id); setAssetForm({ assetCode: item.assetCode, serial: item.serial, type: item.type, model: item.model, department: item.department, building: item.building, floor: item.floor, room: item.room, holder: item.holder }); setDialog('edit')
   }
-  const deleteEquipment = () => {
-    if (!menuId) return
-    const remaining = equipment.filter((item) => item.id !== menuId)
-    setEquipment(remaining)
-    if (selectedId === menuId) setSelectedId(remaining[0]?.id ?? '')
-    setNotice('ลบรายการอุปกรณ์แล้ว')
-    closeMenu()
+  const deleteEquipment = async () => {
+    const id = menuId
+    if (!id) return
+
+    try {
+      const response = await fetch(`/api/device/${encodeURIComponent(id)}`, { method: 'DELETE' })
+      const body = await response.json().catch(() => ({})) as { error?: string }
+      if (!response.ok) throw new Error(body.error || 'ลบรายการอุปกรณ์ไม่สำเร็จ')
+
+      const remaining = equipment.filter((item) => item.id !== id)
+      setEquipment(remaining)
+      if (selectedId === id) setSelectedId(remaining[0]?.id ?? '')
+      setDeviceError('')
+      setNotice('ลบรายการอุปกรณ์แล้ว')
+    } catch (error: unknown) {
+      setDeviceError(error instanceof Error ? error.message : 'เชื่อมต่อ API ไม่สำเร็จ')
+    } finally {
+      closeMenu()
+    }
   }
   const handleMove = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()

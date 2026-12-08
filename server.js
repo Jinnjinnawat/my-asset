@@ -12,7 +12,7 @@ app.use(express.json())
 
 let db
 try {
-  db = new Database(dbPath, { readonly: true, fileMustExist: true })
+  db = new Database(dbPath, { fileMustExist: true })
   console.log(`เปิดฐานข้อมูล SQLite: ${dbPath}`)
 } catch (error) {
   console.error(`เปิดฐานข้อมูลไม่ได้: ${dbPath}`)
@@ -35,6 +35,29 @@ app.get('/api/device', (_req, res) => {
   } catch (error) {
     console.error(error)
     res.status(500).json({ error: 'อ่านตาราง Devices ไม่สำเร็จ ตรวจสอบ schema ฐานข้อมูล' })
+  }
+})
+
+app.delete('/api/device/:id', (req, res) => {
+  if (!db) {
+    return res.status(500).json({ error: 'เปิดฐานข้อมูลไม่ได้ กรุณาตรวจสอบ SQLITE_DB_PATH' })
+  }
+
+  const deviceId = req.params.id
+  if (!deviceId || deviceId === 'device_id') {
+    return res.status(400).json({ error: 'รหัสอุปกรณ์ไม่ถูกต้อง' })
+  }
+
+  try {
+    // ตาราง Devices เก็บชื่อคอลัมน์จริงไว้ในแถวแรก และเก็บข้อมูลจริงใน field1-field8
+    const result = db.prepare('DELETE FROM Devices WHERE field1 = ?').run(deviceId)
+    if (result.changes === 0) {
+      return res.status(404).json({ error: 'ไม่พบอุปกรณ์ที่ต้องการลบ' })
+    }
+    res.json({ message: 'ลบข้อมูลอุปกรณ์สำเร็จ', deletedId: deviceId })
+  } catch (error) {
+    console.error(error)
+    res.status(500).json({ error: 'ลบข้อมูลอุปกรณ์ไม่สำเร็จ' })
   }
 })
 
