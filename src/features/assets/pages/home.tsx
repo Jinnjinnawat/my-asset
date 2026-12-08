@@ -11,6 +11,7 @@ import RestartAltRounded from '@mui/icons-material/RestartAltRounded'
 import Navbar from '../../../components/Navbar'
 import '../../../App.css'
 import AddFrom from '../components/AddFrom'
+import EditFrom from '../components/EditFrom'
 import Tableasset, { type Equipment, type HistoryEntry } from '../components/Tableasset'
 import InspectorPanel from '../components/Log'
 type FlexProps = {
@@ -37,7 +38,6 @@ const initialEquipment: Equipment[] = [
   { id: 'eq-5', assetCode: '7440-002-0019', serial: 'AIO-7N4P-12084', type: 'All-in-One', model: 'HP ProOne 440 G9', status: 'ใช้งานปกติ', department: 'รังสีวิทยา', building: 'อาคารวินิจฉัย', floor: 'ชั้น 1', room: 'ห้องเอกซเรย์ 2', holder: 'คุณชลธิชา บุญมี', updatedAt: stamp('24/11/2569 14:12'), history: [{ department: 'รังสีวิทยา', building: 'อาคารวินิจฉัย', floor: 'ชั้น 1', room: 'ห้องเอกซเรย์ 2', holder: 'คุณชลธิชา บุญมี', at: '24/11/2569 14:12', by: 'ศิริพร นาคทอง (IT)' }] },
 ]
 
-const emptyForm = { assetCode: '', serial: '', type: 'Notebook' as Equipment['type'], model: '', department: '', building: '', floor: '', room: '', holder: '' }
 const formatNow = () => new Intl.DateTimeFormat('th-TH-u-ca-buddhist', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).replace(',', '')
 
 function Home() {
@@ -52,7 +52,6 @@ function Home() {
   const [moveForm, setMoveForm] = useState({ department: '', building: '', floor: '', room: '', holder: '' })
   const [dialog, setDialog] = useState<'add' | 'edit' | null>(null)
   const [editId, setEditId] = useState<string | null>(null)
-  const [assetForm, setAssetForm] = useState(emptyForm)
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null)
   const [menuId, setMenuId] = useState<string | null>(null)
   const [statusId, setStatusId] = useState<string | null>(null)
@@ -112,7 +111,7 @@ function Home() {
     const item = equipment.find((entry) => entry.id === menuId)
     closeMenu()
     if (!item) return
-    setEditId(item.id); setAssetForm({ assetCode: item.assetCode, serial: item.serial, type: item.type, model: item.model, department: item.department, building: item.building, floor: item.floor, room: item.room, holder: item.holder }); setDialog('edit')
+    setEditId(item.id); setDialog('edit')
   }
   const deleteEquipment = () => {
     if (!menuId) return
@@ -130,20 +129,6 @@ function Home() {
     setEquipment((items) => items.map((item) => item.id === selected.id ? { ...item, ...entry, updatedAt: at, history: [entry, ...item.history] } : item))
     setMoveOpen(false); setMoveForm({ department: '', building: '', floor: '', room: '', holder: '' }); setNotice('บันทึกการย้ายตำแหน่งแล้ว')
   }
-  const handleSaveAsset = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (dialog === 'edit' && editId) {
-      setEquipment((items) => items.map((item) => item.id === editId ? { ...item, ...assetForm } : item))
-      setNotice('บันทึกการแก้ไขอุปกรณ์แล้ว')
-    } else {
-      const at = formatNow(); const id = `eq-${Date.now()}`
-      const firstEntry: HistoryEntry = { department: assetForm.department, building: assetForm.building, floor: assetForm.floor, room: assetForm.room || 'ไม่ระบุ', holder: assetForm.holder || 'รอระบุ', at, by: 'ธนากร ศรีสุข (IT)' }
-      const created: Equipment = { ...assetForm, id, status: 'ใช้งานปกติ', holder: firstEntry.holder, room: firstEntry.room, updatedAt: at, history: [firstEntry] }
-      setEquipment((items) => [created, ...items]); setSelectedId(id); setNotice('เพิ่มอุปกรณ์ใหม่แล้ว')
-    }
-    setDialog(null)
-  }
-  void handleSaveAsset
   return <>
     <Box className="app-shell">
       <Navbar onAddEquipment={() => setAddFormOpen(true)} />
@@ -197,6 +182,20 @@ function Home() {
             setAddFormOpen(false)
           }}
         />
+      </DialogContent>
+    </Dialog>
+    <Dialog open={dialog === 'edit'} onClose={() => setDialog(null)} fullWidth maxWidth="md">
+      <DialogContent sx={{ p: { xs: 1.5, sm: 3 } }}>
+        {equipment.find((item) => item.id === editId) && <EditFrom
+          item={equipment.find((item) => item.id === editId)!}
+          onClose={() => setDialog(null)}
+          onSubmit={(values) => {
+            if (!editId) return
+            setEquipment((items) => items.map((item) => item.id === editId ? { ...item, ...values } : item))
+            setNotice('บันทึกการแก้ไขอุปกรณ์แล้ว')
+            setDialog(null)
+          }}
+        />}
       </DialogContent>
     </Dialog>
   </>
