@@ -77,12 +77,14 @@ export default function Tableassets({ equipment, selectedId, onSelect, onOpenMen
         <Box>
           <Box className="desktop-table-wrap">
             <table className="equipment-table">
-              <thead><tr><th>รหัสครุภัณฑ์ / Serial Number</th><th>ประเภท / รุ่น</th><th>ตำแหน่งปัจจุบัน</th><th>อัปเดตล่าสุด</th><th aria-label="เมนู" /></tr></thead>
+              <thead><tr><th>รหัสครุภัณฑ์ / Serial Number</th><th>ประเภท / รุ่น</th><th>หน่วยงาน</th><th>อาคาร</th><th>ชั้น</th><th>อัปเดตล่าสุด</th><th aria-label="เมนู" /></tr></thead>
               <tbody>{equipment.map((item) => (
                 <tr key={item.id} onClick={() => onSelect(item.id)} className={selectedId === item.id ? 'selected-row' : ''}>
                   <td><Typography className={`asset-code mono ${selectedId === item.id ? 'active-code' : ''}`}>{item.assetCode}</Typography><Typography className="serial mono">SN: {item.serial}</Typography></td>
                   <td><Typography className="table-main">{item.type}</Typography><Typography className="table-secondary">{item.model}</Typography></td>
-                  <td><Typography className="table-main">{item.department}</Typography><Typography className="table-secondary">{item.building} · {item.floor} · {item.room}</Typography></td>
+                  <td><Typography className="table-main">{item.department}</Typography></td>
+                  <td><Typography className="table-secondary">{item.building}</Typography></td>
+                  <td><Typography className="table-secondary">{item.floor}</Typography></td>
                   <td><Typography className="table-date mono">{item.updatedAt}</Typography></td>
                   <td><IconButton size="small" aria-label={`เมนู ${item.assetCode}`} onClick={(event) => { event.stopPropagation(); onOpenMenu(event, item) }}><MoreHorizRounded /></IconButton></td>
                 </tr>

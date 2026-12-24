@@ -67,6 +67,55 @@ app.get('/api/locations', (_req, res) => {
     }
 })
 
+app.put('/api/locations/:id', (req, res) => {
+    const { id } = req.params
+    const { department, building, floor } = req.body ?? {}
+    if (id === 'location_id' || ![department, building, floor].every(
+        value => typeof value === 'string' && value.trim().length > 0
+    )) {
+        return res.status(400).json({ error: 'กรุณาระบุหน่วยงาน อาคาร และชั้น' })
+    }
+    try {
+        const result = db.prepare(`
+            UPDATE Locations SET field2 = ?, field3 = ?, field4 = ?
+            WHERE field1 = ? AND field1 <> 'location_id'
+        `).run(department.trim(), building.trim(), floor.trim(), id)
+        if (!result.changes) return res.status(404).json({ error: 'ไม่พบสถานที่' })
+        res.json({ location_id: id, department: department.trim(), building: building.trim(), floor: floor.trim() })
+    } catch (error) {
+        console.error(error)
+        res.status(500).json({ error: 'แก้ไขสถานที่ไม่สำเร็จ' })
+    }
+})
+
+const deleteLocation = db.transaction((id) => {
+    // Read field positions from the header rows used by this database.
+    const referencesLocation = (table, header) => {
+        const columns = db.prepare(`PRAGMA table_info(${table})`).all().map(column => column.name)
+        const first = db.prepare(`SELECT * FROM ${table} LIMIT 1`).get()
+        const column = columns.find(name => first?.[name] === header)
+        if (!column) throw new Error(`Missing ${header} in ${table}`)
+        return Boolean(db.prepare(`SELECT 1 FROM ${table} WHERE "${column}" = ? LIMIT 1`).get(id))
+    }
+    if (referencesLocation('Devices', 'current_location_id') ||
+        referencesLocation('LocationHistory', 'location_id')) return 'in-use'
+    const result = db.prepare("DELETE FROM Locations WHERE field1 = ? AND field1 <> 'location_id'").run(id)
+    return result.changes ? 'deleted' : 'missing'
+})
+
+app.delete('/api/locations/:id', (req, res) => {
+    if (req.params.id === 'location_id') return res.status(400).json({ error: 'รหัสสถานที่ไม่ถูกต้อง' })
+    try {
+        const result = deleteLocation(req.params.id)
+        if (result === 'in-use') return res.status(409).json({ error: 'สถานที่นี้ถูกใช้งานในอุปกรณ์หรือประวัติ จึงลบไม่ได้' })
+        if (result === 'missing') return res.status(404).json({ error: 'ไม่พบสถานที่' })
+        res.json({ message: 'ลบสถานที่แล้ว' })
+    } catch (error) {
+        console.error(error)
+        res.status(500).json({ error: 'ลบสถานที่ไม่สำเร็จ' })
+    }
+})
+
 app.listen(port, () => {
     console.log(`API พร้อมใช้งานที่ http://localhost:${port}`)
 })
