@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Alert, Box, Button, Divider, IconButton, MenuItem, Paper, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, Divider, FormControl, FormControlLabel, FormLabel, IconButton, MenuItem, Paper, Radio, RadioGroup, TextField, Typography } from '@mui/material'
 import AddBoxOutlined from '@mui/icons-material/AddBoxOutlined'
 import CloseRounded from '@mui/icons-material/CloseRounded'
 
@@ -25,6 +25,7 @@ const emptyValues: AddFromValues = {
 
 export default function AddFrom({ locations, onSubmit, onClose }: AddFromProps) {
   const [values, setValues] = useState<AddFromValues>(emptyValues)
+  const [deviceType, setDeviceType] = useState<AddFromValues['device_type'] | ''>('')
   const [contracts, setContracts] = useState<ContractOption[]>([])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -47,10 +48,14 @@ export default function AddFrom({ locations, onSubmit, onClose }: AddFromProps) 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (busy) return
+    if (!deviceType) {
+      setError('กรุณาเลือก Notebook หรือ All-in-One')
+      return
+    }
     setBusy(true)
     setError('')
     try {
-      await onSubmit(values)
+      await onSubmit({ ...values, device_type: deviceType })
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'เพิ่มอุปกรณ์ไม่สำเร็จ')
     } finally {
@@ -70,10 +75,14 @@ export default function AddFrom({ locations, onSubmit, onClose }: AddFromProps) 
         <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, minmax(0, 1fr))' }, gap: 2 }}>
           <TextField required label="รหัสครุภัณฑ์" value={values.device_id} onChange={(e) => setValues({ ...values, device_id: e.target.value })} />
           <TextField required label="Serial Number" value={values.serial_number} onChange={(e) => setValues({ ...values, serial_number: e.target.value })} />
-          <TextField select label="ประเภทอุปกรณ์" value={values.device_type} onChange={(e) => setValues({ ...values, device_type: e.target.value as AddFromValues['device_type'] })}>
-            <MenuItem value="Notebook">Notebook</MenuItem>
-            <MenuItem value="All-in-One">All-in-One</MenuItem>
-          </TextField>
+          <FormControl required sx={{ gridColumn: '1 / -1' }}>
+            <FormLabel id="device-type-label">ประเภทอุปกรณ์</FormLabel>
+            <RadioGroup row aria-labelledby="device-type-label" name="device_type" value={deviceType}
+              onChange={(e) => setDeviceType(e.target.value as AddFromValues['device_type'])}>
+              <FormControlLabel value="Notebook" control={<Radio />} label="Notebook" />
+              <FormControlLabel value="All-in-One" control={<Radio />} label="All-in-One" />
+            </RadioGroup>
+          </FormControl>
           <TextField select required label="สถานที่ปัจจุบัน" value={values.current_location_id} onChange={(e) => setValues({ ...values, current_location_id: e.target.value })}>
             {locations.map((location) => <MenuItem key={location.location_id} value={String(location.location_id)}>
               {location.department} · {location.building} · ชั้น {location.floor}

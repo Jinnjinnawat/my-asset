@@ -60,7 +60,8 @@ function Home() {
   const [deviceError, setDeviceError] = useState('')
   const [selectedId, setSelectedId] = useState('')
   const [query, setQuery] = useState('')
-  const [typeFilter, setTypeFilter] = useState('all')
+  const [typeFilter, setTypeFilter] = useState('equipment')
+  const [deviceTypeFilter, setDeviceTypeFilter] = useState<'all' | Equipment['type']>('all')
   const [moveOpen, setMoveOpen] = useState(false)
   const [moveForm, setMoveForm] = useState({ department: '', building: '', floor: '', room: '', holder: '' })
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null)
@@ -132,8 +133,8 @@ function Home() {
   const filtered = useMemo(() => equipment.filter((item) => {
     const term = query.trim().toLocaleLowerCase()
     const matchesQuery = !term || [item.assetCode, item.serial, item.department, item.model, item.building].some((value) => value.toLocaleLowerCase().includes(term))
-    return matchesQuery && (typeFilter === 'all' || item.type === typeFilter)
-  }), [equipment, query, typeFilter])
+    return matchesQuery && (deviceTypeFilter === 'all' || item.type === deviceTypeFilter)
+  }), [equipment, query, deviceTypeFilter])
   const filteredLocations = useMemo(() => {
     const term = query.trim().toLocaleLowerCase()
     return locations.filter((location) =>
@@ -254,7 +255,8 @@ function Home() {
     }
     setEquipment((items) => [...items, item])
     setSelectedId(item.id)
-    setTypeFilter(item.type)
+    setTypeFilter('equipment')
+    setDeviceTypeFilter('all')
     setQuery('')
     setAddFormOpen(false)
     setNotice('เพิ่มอุปกรณ์แล้ว')
@@ -295,10 +297,10 @@ function Home() {
       <Box component="main" className="workspace">
         <Paper variant="outlined" className="search-panel">
           <Box className="search-row"><TextField fullWidth value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ค้นหารหัสครุภัณฑ์, Serial Number หรือหน่วยงาน" slotProps={{ htmlInput: { 'aria-label': 'ค้นหาอุปกรณ์' }, input: { startAdornment: <InputAdornment position="start"><SearchRounded color="action" /></InputAdornment> } }} />
-            <Button variant="text" startIcon={<RestartAltRounded />} onClick={() => { setQuery(''); setTypeFilter('all') }} className="reset-button">ล้างตัวกรอง</Button>
+            <Button variant="text" startIcon={<RestartAltRounded />} onClick={() => { setQuery(''); setTypeFilter('equipment'); setDeviceTypeFilter('all') }} className="reset-button">ล้างตัวกรอง</Button>
           </Box>
           <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1.5}>
-            <Tabs value={typeFilter} onChange={(_, value: string) => setTypeFilter(value)} aria-label="กรองรายการ" className="type-tabs"><Tab value="all" label="ทั้งหมด" /><Tab value="Notebook" label="Notebook" /><Tab value="All-in-One" label="All-in-One" /><Tab value="locations" label="Locations" /><Tab value="contracts" label="Contracts" /></Tabs>
+            <Tabs value={typeFilter} onChange={(_, value: string) => setTypeFilter(value)} aria-label="กรองรายการ" className="type-tabs"><Tab value="equipment" label="Notebook / All-in-One" /><Tab value="locations" label="Locations" /><Tab value="contracts" label="Contracts" /></Tabs>
             <Typography variant="body2" color="text.secondary">พบ <b>{typeFilter === 'locations' ? filteredLocations.length : typeFilter === 'contracts' ? filteredContracts.length : filtered.length}</b> รายการ</Typography>
           </Stack>
         </Paper>
@@ -352,7 +354,7 @@ function Home() {
                 {filteredLocations.length === 0 && <Typography sx={{ p: 2 }}>ไม่พบข้อมูลสถานที่</Typography>}
               </Box>
             </Paper>
-          ) : !loadingDevices && !deviceError && <Tableassets equipment={filtered} selectedId={selected?.id} onSelect={selectEquipment} onOpenMenu={openMenu} onAddNotebook={typeFilter === 'all' || typeFilter === 'Notebook' ? () => setAddFormOpen(true) : undefined} />}
+          ) : !loadingDevices && !deviceError && <Tableassets equipment={filtered} selectedId={selected?.id} onSelect={selectEquipment} onOpenMenu={openMenu} onAddEquipment={() => setAddFormOpen(true)} deviceTypeFilter={deviceTypeFilter} onDeviceTypeFilterChange={setDeviceTypeFilter} />}
 
           {typeFilter !== 'locations' && typeFilter !== 'contracts' && filtered.length === 0 && <Paper variant="outlined" className="no-selection"><DevicesRounded /><Typography variant="h6">ไม่พบอุปกรณ์ที่ค้นหา</Typography><Typography variant="body2" color="text.secondary">ปรับคำค้นหาหรือตัวกรองเพื่อดูรายการ</Typography></Paper>}
         </Box>
