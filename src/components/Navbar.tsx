@@ -1,12 +1,7 @@
-import { AppBar, Avatar, Box, Button, Toolbar, Typography } from '@mui/material'
-import AddRounded from '@mui/icons-material/AddRounded'
+import { AppBar, Avatar, Box, Toolbar, Typography } from '@mui/material'
 import DevicesRounded from '@mui/icons-material/DevicesRounded'
 
-type NavbarProps = {
-  onAddEquipment: () => void
-}
-
-export default function Navbar({ onAddEquipment }: NavbarProps) {
+export default function Navbar() {
   return (
     <AppBar position="sticky" elevation={0} color="inherit" className="topbar">
       <Toolbar className="topbar-inner">
@@ -17,10 +12,8 @@ export default function Navbar({ onAddEquipment }: NavbarProps) {
             <Typography variant="body2" className="brand-subtitle">ระบบติดตามตำแหน่งอุปกรณ์ภายในโรงพยาบาล</Typography>
           </Box>
         </Box>
-        <Button variant="contained" startIcon={<AddRounded />} onClick={onAddEquipment} className="add-button">
-          เพิ่มอุปกรณ์ใหม่
-        </Button>
-      </Toolbar>
+       
+       </Toolbar>
     </AppBar>
   )
 }

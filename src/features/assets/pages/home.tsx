@@ -11,7 +11,7 @@ import RestartAltRounded from '@mui/icons-material/RestartAltRounded'
 import MoreHorizRounded from '@mui/icons-material/MoreHorizRounded'
 import Navbar from '../../../components/Navbar'
 import '../../../App.css'
-import AddFrom from '../components/AddFrom'
+import AddFrom, { type AddFromValues } from '../components/AddFrom'
 import Tableassets, { type Equipment, type HistoryEntry } from '../components/Tableassets'
 
 import InspectorPanel from '../components/Log'
@@ -33,10 +33,24 @@ type Location = {
   building: string
   floor: string | number
 }
+type Contract = {
+  contract_id: string | number
+  contract_number: string
+  vendor_name: string
+  start_date: string
+  end_date: string
+}
 function Home() {
   const [locations, setLocations] = useState<Location[]>([])
+  const [contracts, setContracts] = useState<Contract[]>([])
+  const [contractError, setContractError] = useState('')
+  const [contractAnchor, setContractAnchor] = useState<HTMLElement | null>(null)
+  const [contractDraft, setContractDraft] = useState<Contract | null>(null)
+  const [contractAction, setContractAction] = useState<'add' | 'edit' | 'delete' | null>(null)
+  const [contractActionError, setContractActionError] = useState('')
+  const [contractBusy, setContractBusy] = useState(false)
   const [locationAnchor, setLocationAnchor] = useState<HTMLElement | null>(null)
-  const [locationAction, setLocationAction] = useState<'edit' | 'delete' | null>(null)
+  const [locationAction, setLocationAction] = useState<'add' | 'edit' | 'delete' | null>(null)
   const [locationDraft, setLocationDraft] = useState<Location | null>(null)
   const [locationError, setLocationError] = useState('')
   const [locationBusy, setLocationBusy] = useState(false)
@@ -127,31 +141,91 @@ function Home() {
         .some((value) => String(value ?? '').toLocaleLowerCase().includes(term)),
     )
   }, [locations, query])
+  useEffect(() => {
+    if (typeFilter !== 'contracts') return
+    const controller = new AbortController()
+    fetch('/api/Contracts', { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('โหลดข้อมูลสัญญาไม่สำเร็จ')
+        const data: unknown = await response.json()
+        if (!Array.isArray(data)) throw new Error('รูปแบบข้อมูลสัญญาไม่ถูกต้อง')
+        setContracts(data as Contract[])
+        setContractError('')
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setContractError(error instanceof Error ? error.message : 'เชื่อมต่อ API ไม่สำเร็จ')
+      })
+    return () => controller.abort()
+  }, [typeFilter])
+  const filteredContracts = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase()
+    return contracts.filter((contract) => !term ||
+      [contract.contract_id, contract.contract_number, contract.vendor_name, contract.start_date, contract.end_date]
+        .some((value) => String(value ?? '').toLocaleLowerCase().includes(term)))
+  }, [contracts, query])
   const selected = filtered.find((item) => item.id === selectedId) ?? filtered[0]
+
+  const openAddContract = () => {
+    setContractDraft({ contract_id: '', contract_number: '', vendor_name: '', start_date: '', end_date: '' })
+    setContractActionError('')
+    setContractAction('add')
+  }
+
+  const saveContractAction = async () => {
+    if (!contractDraft || !contractAction || contractBusy) return
+    setContractBusy(true)
+    setContractActionError('')
+    try {
+      const response = await fetch(contractAction === 'add' ? '/api/contracts' : '/api/contracts/' + encodeURIComponent(contractDraft.contract_id), {
+        method: contractAction === 'add' ? 'POST' : contractAction === 'edit' ? 'PUT' : 'DELETE',
+        ...(contractAction !== 'delete' ? {
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(contractDraft),
+        } : {}),
+      })
+      const body = await response.json() as Contract & { error?: string }
+      if (!response.ok) throw new Error(body.error || 'ดำเนินการไม่สำเร็จ')
+      setContracts((items) => contractAction === 'add' ? [...items, body] : contractAction === 'delete'
+        ? items.filter((item) => String(item.contract_id) !== String(contractDraft.contract_id))
+        : items.map((item) => String(item.contract_id) === String(contractDraft.contract_id) ? body : item))
+      setNotice(contractAction === 'add' ? 'เพิ่มสัญญาแล้ว' : contractAction === 'delete' ? 'ลบสัญญาแล้ว' : 'แก้ไขสัญญาแล้ว')
+      setContractAction(null)
+      setContractDraft(null)
+    } catch (error: unknown) {
+      setContractActionError(error instanceof Error ? error.message : 'เชื่อมต่อ API ไม่สำเร็จ')
+    } finally {
+      setContractBusy(false)
+    }
+  }
 
   const openLocationMenu = (event: MouseEvent<HTMLElement>, location: Location) => {
     setLocationDraft({ ...location })
     setLocationAnchor(event.currentTarget)
     setLocationError('')
   }
+  const openAddLocation = () => {
+    setLocationDraft({ location_id: '', department: '', building: '', floor: '' })
+    setLocationError('')
+    setLocationAction('add')
+  }
   const saveLocationAction = async () => {
     if (!locationDraft || !locationAction || locationBusy) return
     setLocationBusy(true)
     setLocationError('')
     try {
-      const response = await fetch('/api/locations/' + encodeURIComponent(locationDraft.location_id), {
-        method: locationAction === 'edit' ? 'PUT' : 'DELETE',
-        ...(locationAction === 'edit' ? {
+      const response = await fetch(locationAction === 'add' ? '/api/locations' : '/api/locations/' + encodeURIComponent(locationDraft.location_id), {
+        method: locationAction === 'add' ? 'POST' : locationAction === 'edit' ? 'PUT' : 'DELETE',
+        ...(locationAction !== 'delete' ? {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ...locationDraft, floor: String(locationDraft.floor) }),
         } : {}),
       })
       const body = await response.json() as Location & { error?: string }
       if (!response.ok) throw new Error(body.error || 'ดำเนินการไม่สำเร็จ')
-      setLocations((items) => locationAction === 'delete'
+      setLocations((items) => locationAction === 'add' ? [...items, body] : locationAction === 'delete'
         ? items.filter((item) => String(item.location_id) !== String(locationDraft.location_id))
         : items.map((item) => String(item.location_id) === String(locationDraft.location_id) ? body : item))
-      setNotice(locationAction === 'delete' ? 'ลบสถานที่แล้ว' : 'แก้ไขสถานที่แล้ว')
+      setNotice(locationAction === 'add' ? 'เพิ่มสถานที่แล้ว' : locationAction === 'delete' ? 'ลบสถานที่แล้ว' : 'แก้ไขสถานที่แล้ว')
       setLocationAction(null)
       setLocationDraft(null)
     } catch (error: unknown) {
@@ -162,6 +236,29 @@ function Home() {
   }
 
   const selectEquipment = (id: string) => { setSelectedId(id); setMoveOpen(false); setMoveForm({ department: '', building: '', floor: '', room: '', holder: '' }) }
+  const addEquipment = async (values: AddFromValues) => {
+    const response = await fetch('/api/device', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(values),
+    })
+    const body = await response.json() as AddFromValues & { error?: string; current_location_updated_at: string }
+    if (!response.ok) throw new Error(body.error || 'เพิ่มอุปกรณ์ไม่สำเร็จ')
+    const location = locations.find((item) => String(item.location_id) === String(body.current_location_id))
+    const item: Equipment = {
+      id: body.device_id, assetCode: body.device_id, serial: body.serial_number,
+      type: body.device_type, model: body.device_type, status: 'ใช้งานปกติ',
+      department: location?.department ?? 'ไม่ระบุหน่วยงาน', building: location?.building ?? '-',
+      floor: String(location?.floor ?? '-'), room: '-', holder: '-',
+      updatedAt: body.current_location_updated_at, history: [],
+    }
+    setEquipment((items) => [...items, item])
+    setSelectedId(item.id)
+    setTypeFilter(item.type)
+    setQuery('')
+    setAddFormOpen(false)
+    setNotice('เพิ่มอุปกรณ์แล้ว')
+  }
   const openMenu = (event: MouseEvent<HTMLElement>, item: Equipment) => { event.stopPropagation(); setMenuAnchor(event.currentTarget); setMenuId(item.id) }
   const closeMenu = () => { setMenuAnchor(null); setMenuId(null) }
   const deleteEquipment = async () => {
@@ -194,15 +291,15 @@ function Home() {
   }
   return <>
     <Box className="app-shell">
-      <Navbar onAddEquipment={() => setAddFormOpen(true)} />
+      <Navbar />
       <Box component="main" className="workspace">
         <Paper variant="outlined" className="search-panel">
           <Box className="search-row"><TextField fullWidth value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ค้นหารหัสครุภัณฑ์, Serial Number หรือหน่วยงาน" slotProps={{ htmlInput: { 'aria-label': 'ค้นหาอุปกรณ์' }, input: { startAdornment: <InputAdornment position="start"><SearchRounded color="action" /></InputAdornment> } }} />
             <Button variant="text" startIcon={<RestartAltRounded />} onClick={() => { setQuery(''); setTypeFilter('all') }} className="reset-button">ล้างตัวกรอง</Button>
           </Box>
           <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1.5}>
-            <Tabs value={typeFilter} onChange={(_, value: string) => setTypeFilter(value)} aria-label="กรองรายการ" className="type-tabs"><Tab value="all" label="ทั้งหมด" /><Tab value="Notebook" label="Notebook" /><Tab value="All-in-One" label="All-in-One" /><Tab value="locations" label="Locations" /></Tabs>
-            <Typography variant="body2" color="text.secondary">พบ <b>{typeFilter === 'locations' ? filteredLocations.length : filtered.length}</b> รายการ</Typography>
+            <Tabs value={typeFilter} onChange={(_, value: string) => setTypeFilter(value)} aria-label="กรองรายการ" className="type-tabs"><Tab value="all" label="ทั้งหมด" /><Tab value="Notebook" label="Notebook" /><Tab value="All-in-One" label="All-in-One" /><Tab value="locations" label="Locations" /><Tab value="contracts" label="Contracts" /></Tabs>
+            <Typography variant="body2" color="text.secondary">พบ <b>{typeFilter === 'locations' ? filteredLocations.length : typeFilter === 'contracts' ? filteredContracts.length : filtered.length}</b> รายการ</Typography>
           </Stack>
         </Paper>
 
@@ -210,10 +307,34 @@ function Home() {
         {deviceError && <Alert severity="error" className="notice">{deviceError}</Alert>}
         {loadingDevices && <Alert severity="info" className="notice">กำลังโหลดข้อมูลจาก SQLite…</Alert>}
         <Box className="content-grid">
-          {typeFilter === 'locations' ? (
+          {typeFilter === 'contracts' ? (
             <Paper variant="outlined" className="equipment-panel">
-              <Box className="panel-heading">
+              <Box className="panel-heading" sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
+                <Typography variant="h6" className="section-title">สัญญา</Typography>
+                <Button variant="contained" onClick={openAddContract}>เพิ่มสัญญา</Button>
+              </Box>
+              {contractError && <Alert severity="error">{contractError}</Alert>}
+              <Box sx={{ overflowX: 'auto' }}>
+                <table className="equipment-table">
+                  <thead><tr><th>Contract ID</th><th>เลขที่สัญญา</th><th>ผู้ขาย</th><th>วันเริ่มสัญญา</th><th>วันสิ้นสุดสัญญา</th><th aria-label="เมนู" /></tr></thead>
+                  <tbody>{filteredContracts.map((contract) => (
+                    <tr key={contract.contract_id}>
+                      <td>{contract.contract_id}</td><td>{contract.contract_number}</td><td>{contract.vendor_name}</td>
+                      <td>{contract.start_date}</td><td>{contract.end_date}</td>
+                      <td><IconButton size="small" aria-label={'เมนูสัญญา ' + contract.contract_id} onClick={(event) => {
+                        setContractDraft({ ...contract }); setContractActionError(''); setContractAnchor(event.currentTarget)
+                      }}><MoreHorizRounded /></IconButton></td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+                {!contractError && filteredContracts.length === 0 && <Typography sx={{ p: 2 }}>ไม่พบข้อมูลสัญญา</Typography>}
+              </Box>
+            </Paper>
+          ) : typeFilter === 'locations' ? (
+            <Paper variant="outlined" className="equipment-panel">
+              <Box className="panel-heading" sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
                 <Typography variant="h6" className="section-title">สถานที่</Typography>
+                <Button variant="contained" onClick={openAddLocation}>เพิ่มสถานที่</Button>
               </Box>
               <Box sx={{ overflowX: 'auto' }}>
                 <table className="equipment-table">
@@ -231,23 +352,48 @@ function Home() {
                 {filteredLocations.length === 0 && <Typography sx={{ p: 2 }}>ไม่พบข้อมูลสถานที่</Typography>}
               </Box>
             </Paper>
-          ) : !loadingDevices && !deviceError && <Tableassets equipment={filtered} selectedId={selected?.id} onSelect={selectEquipment} onOpenMenu={openMenu} />}
+          ) : !loadingDevices && !deviceError && <Tableassets equipment={filtered} selectedId={selected?.id} onSelect={selectEquipment} onOpenMenu={openMenu} onAddNotebook={typeFilter === 'all' || typeFilter === 'Notebook' ? () => setAddFormOpen(true) : undefined} />}
 
-          {typeFilter !== 'locations' && filtered.length === 0 && <Paper variant="outlined" className="no-selection"><DevicesRounded /><Typography variant="h6">ไม่พบอุปกรณ์ที่ค้นหา</Typography><Typography variant="body2" color="text.secondary">ปรับคำค้นหาหรือตัวกรองเพื่อดูรายการ</Typography></Paper>}
+          {typeFilter !== 'locations' && typeFilter !== 'contracts' && filtered.length === 0 && <Paper variant="outlined" className="no-selection"><DevicesRounded /><Typography variant="h6">ไม่พบอุปกรณ์ที่ค้นหา</Typography><Typography variant="body2" color="text.secondary">ปรับคำค้นหาหรือตัวกรองเพื่อดูรายการ</Typography></Paper>}
         </Box>
       </Box>
     </Box>
 
+    <Menu anchorEl={contractAnchor} open={Boolean(contractAnchor)} onClose={() => setContractAnchor(null)}>
+      <MenuItem onClick={() => { setContractAnchor(null); setContractAction('edit') }}>แก้ไข</MenuItem>
+      <MenuItem onClick={() => { setContractAnchor(null); setContractAction('delete') }} className="delete-menu-item">ลบ</MenuItem>
+    </Menu>
+    <Dialog open={Boolean(contractAction && contractDraft)} onClose={() => { if (!contractBusy) setContractAction(null) }} fullWidth maxWidth="xs">
+      <DialogTitle>{contractAction === 'add' ? 'เพิ่มสัญญา' : contractAction === 'edit' ? 'แก้ไขสัญญา' : 'ยืนยันการลบสัญญา'}</DialogTitle>
+      <DialogContent>
+        {contractDraft && (contractAction !== 'delete' ? (
+          <Stack gap={2} sx={{ pt: 1 }}>
+            <TextField label="Contract ID" value={contractDraft.contract_id} disabled={contractAction === 'edit'} onChange={(event) => setContractDraft({ ...contractDraft, contract_id: event.target.value })} />
+            <TextField label="เลขที่สัญญา" value={contractDraft.contract_number} onChange={(event) => setContractDraft({ ...contractDraft, contract_number: event.target.value })} />
+            <TextField label="ผู้ขาย" value={contractDraft.vendor_name} onChange={(event) => setContractDraft({ ...contractDraft, vendor_name: event.target.value })} />
+            <TextField label="วันเริ่มสัญญา" value={contractDraft.start_date} onChange={(event) => setContractDraft({ ...contractDraft, start_date: event.target.value })} />
+            <TextField label="วันสิ้นสุดสัญญา" value={contractDraft.end_date} onChange={(event) => setContractDraft({ ...contractDraft, end_date: event.target.value })} />
+          </Stack>
+        ) : <Typography>ต้องการลบสัญญา {contractDraft.contract_number} ใช่หรือไม่</Typography>)}
+        {contractActionError && <Alert severity="error" sx={{ mt: 2 }}>{contractActionError}</Alert>}
+      </DialogContent>
+      <DialogActions>
+        <Button disabled={contractBusy} onClick={() => setContractAction(null)}>ยกเลิก</Button>
+        <Button disabled={contractBusy} variant="contained" color={contractAction === 'delete' ? 'error' : 'primary'} onClick={saveContractAction}>
+          {contractAction === 'delete' ? 'ยืนยันการลบ' : contractAction === 'add' ? 'เพิ่มสัญญา' : 'บันทึก'}
+        </Button>
+      </DialogActions>
+    </Dialog>
     <Menu anchorEl={locationAnchor} open={Boolean(locationAnchor)} onClose={() => setLocationAnchor(null)}>
       <MenuItem onClick={() => { setLocationAnchor(null); setLocationAction('edit') }}>แก้ไข</MenuItem>
       <MenuItem onClick={() => { setLocationAnchor(null); setLocationAction('delete') }} className="delete-menu-item">ลบ</MenuItem>
     </Menu>
     <Dialog open={Boolean(locationAction && locationDraft)} onClose={() => { if (!locationBusy) setLocationAction(null) }} fullWidth maxWidth="xs">
-      <DialogTitle>{locationAction === 'edit' ? 'แก้ไขสถานที่' : 'ยืนยันการลบสถานที่'}</DialogTitle>
+      <DialogTitle>{locationAction === 'add' ? 'เพิ่มสถานที่' : locationAction === 'edit' ? 'แก้ไขสถานที่' : 'ยืนยันการลบสถานที่'}</DialogTitle>
       <DialogContent>
-        {locationDraft && (locationAction === 'edit' ? (
+        {locationDraft && (locationAction !== 'delete' ? (
           <Stack gap={2} sx={{ pt: 1 }}>
-            <TextField label="Location ID" value={locationDraft.location_id} disabled />
+            <TextField label="Location ID" value={locationDraft.location_id} disabled={locationAction === 'edit'} onChange={(event) => setLocationDraft({ ...locationDraft, location_id: event.target.value })} />
             <TextField label="หน่วยงาน" value={locationDraft.department} onChange={(event) => setLocationDraft({ ...locationDraft, department: event.target.value })} />
             <TextField label="อาคาร" value={locationDraft.building} onChange={(event) => setLocationDraft({ ...locationDraft, building: event.target.value })} />
             <TextField label="ชั้น" value={locationDraft.floor} onChange={(event) => setLocationDraft({ ...locationDraft, floor: event.target.value })} />
@@ -258,7 +404,7 @@ function Home() {
       <DialogActions>
         <Button disabled={locationBusy} onClick={() => setLocationAction(null)}>ยกเลิก</Button>
         <Button variant="contained" color={locationAction === 'delete' ? 'error' : 'primary'} disabled={locationBusy} onClick={saveLocationAction}>
-          {locationAction === 'delete' ? 'ยืนยันการลบ' : 'บันทึก'}
+          {locationAction === 'delete' ? 'ยืนยันการลบ' : locationAction === 'add' ? 'เพิ่มสถานที่' : 'บันทึก'}
         </Button>
       </DialogActions>
     </Dialog>
@@ -284,11 +430,9 @@ function Home() {
     >
       <DialogContent sx={{ p: { xs: 1.5, sm: 3 } }}>
         <AddFrom
+          locations={locations}
           onClose={() => setAddFormOpen(false)}
-          onSubmit={() => {
-            // เพิ่ม values เข้า state รายการอุปกรณ์ตรงนี้
-            setAddFormOpen(false)
-          }}
+          onSubmit={addEquipment}
         />
       </DialogContent>
     </Dialog>

@@ -1,4 +1,5 @@
-import { Box, Chip, IconButton, Paper, Stack as MuiStack, Typography, type SxProps, type Theme } from '@mui/material'
+import { Box, Button, Chip, IconButton, Paper, Stack as MuiStack, Typography, type SxProps, type Theme } from '@mui/material'
+import AddRounded from '@mui/icons-material/AddRounded'
 import type { MouseEvent, ReactNode } from 'react'
 import MoreHorizRounded from '@mui/icons-material/MoreHorizRounded'
 import SearchRounded from '@mui/icons-material/SearchRounded'
@@ -46,6 +47,7 @@ export type Equipment = {
 }
 
 type TableassetsProps = {
+  onAddNotebook?: () => void
   equipment: Equipment[]
   selectedId?: string
   onSelect: (id: string) => void
@@ -57,15 +59,16 @@ export function AssetStatusChip({ item }: { item: Equipment }) {
   return <Chip size="small" label={item.status} className={`status-chip ${stored ? 'status-warning' : 'status-success'}`} />
 }
 
-export default function Tableassets({ equipment, selectedId, onSelect, onOpenMenu }: TableassetsProps) {
+export default function Tableassets({ equipment, selectedId, onSelect, onOpenMenu, onAddNotebook }: TableassetsProps) {
   return (
     <Paper variant="outlined" className="equipment-panel">
-      <Box className="panel-heading">
+      <Box className="panel-heading" sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
         <Box>
           <Typography variant="h6" className="section-title">ทะเบียนอุปกรณ์</Typography>
           <Typography variant="body2" color="text.secondary">รายการอุปกรณ์ที่ลงทะเบียนในระบบ</Typography>
         </Box>
         <Chip size="small" label={`${equipment.length} รายการ`} className="count-chip" />
+        {onAddNotebook && <Button variant="contained" startIcon={<AddRounded />} onClick={onAddNotebook} sx={{ ml: 'auto' }}>เพิ่ม Notebook</Button>}
       </Box>
       {equipment.length === 0 ? (
         <Box className="empty-state">
