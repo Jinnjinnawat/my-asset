@@ -26,8 +26,14 @@ function Stack({ direction = 'column', spacing = 0, gap, alignItems, justifyCont
 }
 
 const formatNow = () => new Intl.DateTimeFormat('th-TH-u-ca-buddhist', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).replace(',', '')
-
+type Location = {
+  location_id: number | string
+  department: string
+  building: string
+  floor: string | number
+}
 function Home() {
+  const [locations, setLocations] = useState<Location[]>([])
   const [addFormOpen, setAddFormOpen] = useState(false)
   const [equipment, setEquipment] = useState<Equipment[]>([])
   const [loadingDevices, setLoadingDevices] = useState(true)
@@ -55,6 +61,9 @@ function Home() {
         return (body as Record<string, unknown>[]).map((row): Equipment => {
           const id = String(row.device_id ?? '')
           const deviceType = String(row.device_type ?? 'อุปกรณ์')
+          const location = locations.find(
+            (item) => String(item.location_id) === String(row.current_location_id),
+          )
           return {
             id,
             assetCode: id || '-',
@@ -62,8 +71,8 @@ function Home() {
             type: deviceType === 'All-in-One' ? 'All-in-One' : 'Notebook',
             model: String(row.model ?? deviceType),
             status: 'ใช้งานปกติ',
-            department: String(row.current_location_id ?? 'ไม่ระบุตำแหน่ง'),
-            building: '-', floor: '-', room: '-', holder: '-',
+            department: location?.department ?? 'ไม่ระบุหน่วยงาน',
+            building: location?.building ?? '-', floor: String(location?.floor ?? '-'), room: '-', holder: '-',
             updatedAt: String(row.current_location_updated_at ?? row.updated_at ?? row.created_at ?? '-'),
             history: [],
           }
@@ -83,7 +92,22 @@ function Home() {
       })
       .finally(() => { if (active) setLoadingDevices(false) })
     return () => { active = false }
-  }, [])
+  }, [locations])
+  useEffect(() => {
+  const controller = new AbortController()
+
+  fetch('/api/locations', { signal: controller.signal })
+    .then(res => {
+      if (!res.ok) throw new Error('โหลดสถานที่ไม่สำเร็จ')
+      return res.json()
+    })
+    .then((data: Location[]) => setLocations(data))
+    .catch(error => {
+      if (!controller.signal.aborted) console.error(error)
+    })
+
+  return () => controller.abort()
+}, [])
 
   const filtered = useMemo(() => equipment.filter((item) => {
     const term = query.trim().toLocaleLowerCase()
