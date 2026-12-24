@@ -8,7 +8,7 @@
         "build": "tsc -b && vite build",
         "lint": "eslint .",
         "preview": "vite preview",
-        "server": "nodemon server.js"
+        "server": "nodemon src/features/assets/services/server.js"
     },
     "dependencies": {
         "@emotion/react": "^11.14.0",

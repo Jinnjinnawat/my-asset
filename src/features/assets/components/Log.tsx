@@ -3,7 +3,7 @@ import LocationOnOutlined from '@mui/icons-material/LocationOnOutlined'
 import MoveDownRounded from '@mui/icons-material/MoveDownRounded'
 import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded'
 import type { FormEvent } from 'react'
-import { AssetStatusChip, type Equipment, type HistoryEntry } from './Tableasset'
+import { AssetStatusChip, type Equipment, type HistoryEntry } from './Tableassets'
 
 type FlexProps = { direction?: string; alignItems?: string; justifyContent?: string; gap?: number; flexWrap?: string; className?: string; children?: React.ReactNode }
 function Stack({ direction = 'column', alignItems, justifyContent, gap, flexWrap, className, children }: FlexProps) {

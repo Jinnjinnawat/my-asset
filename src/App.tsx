@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { CssBaseline, ThemeProvider, createTheme } from '@mui/material'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import Login from './features/assets/pages/login'
@@ -30,16 +29,9 @@ const theme = createTheme({
 function App() {
   return <ThemeProvider theme={theme}><CssBaseline /><BrowserRouter><Routes>
     <Route path="/" element={<Login />} />
-    <Route path="/home" element={<RequireMockAuth><Home /></RequireMockAuth>} />
+    <Route path="/home" element={<Home />} />
     <Route path="*" element={<Navigate to="/" replace />} />
   </Routes></BrowserRouter></ThemeProvider>
-}
-
-function RequireMockAuth({ children }: { children: ReactNode }) {
-  const isSignedIn = Boolean(
-    localStorage.getItem('mock-auth-user') || sessionStorage.getItem('mock-auth-user'),
-  )
-  return isSignedIn ? children : <Navigate to="/" replace />
 }
 
 export default App

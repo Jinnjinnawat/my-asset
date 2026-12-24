@@ -45,7 +45,7 @@ export type Equipment = {
   history: HistoryEntry[]
 }
 
-type TableassetProps = {
+type TableassetsProps = {
   equipment: Equipment[]
   selectedId?: string
   onSelect: (id: string) => void
@@ -57,7 +57,7 @@ export function AssetStatusChip({ item }: { item: Equipment }) {
   return <Chip size="small" label={item.status} className={`status-chip ${stored ? 'status-warning' : 'status-success'}`} />
 }
 
-export default function Tableasset({ equipment, selectedId, onSelect, onOpenMenu }: TableassetProps) {
+export default function Tableassets({ equipment, selectedId, onSelect, onOpenMenu }: TableassetsProps) {
   return (
     <Paper variant="outlined" className="equipment-panel">
       <Box className="panel-heading">
