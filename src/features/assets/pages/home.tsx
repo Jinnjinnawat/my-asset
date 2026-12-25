@@ -9,7 +9,8 @@ import DevicesRounded from '@mui/icons-material/DevicesRounded'
 import SearchRounded from '@mui/icons-material/SearchRounded'
 import RestartAltRounded from '@mui/icons-material/RestartAltRounded'
 import MoreHorizRounded from '@mui/icons-material/MoreHorizRounded'
-import Navbar from '../../../components/Navbar'
+import Navbar, { type NavbarTab } from '../../../components/Navbar'
+import BlogPage from './BlogPage'
 import '../../../App.css'
 import AddFrom, { type AddFromValues } from '../components/AddFrom'
 import Tableassets, { type Equipment, type HistoryEntry } from '../components/Tableassets'
@@ -40,7 +41,19 @@ type Contract = {
   start_date: string
   end_date: string
 }
+type LocationHistory = {
+  history_id: string | number
+  device_id: string
+  location_id: string | number
+  department_snapshot: string
+  building_snapshot: string
+  floor_snapshot: string | number
+  recorded_at: string
+}
 function Home() {
+  const [navbarTab, setNavbarTab] = useState<NavbarTab>('registry')
+  const [locationHistory, setLocationHistory] = useState<LocationHistory[]>([])
+  const [historyError, setHistoryError] = useState('')
   const [locations, setLocations] = useState<Location[]>([])
   const [contracts, setContracts] = useState<Contract[]>([])
   const [contractError, setContractError] = useState('')
@@ -164,6 +177,29 @@ function Home() {
       [contract.contract_id, contract.contract_number, contract.vendor_name, contract.start_date, contract.end_date]
         .some((value) => String(value ?? '').toLocaleLowerCase().includes(term)))
   }, [contracts, query])
+  useEffect(() => {
+    if (typeFilter !== 'history' && !statusId) return
+    const controller = new AbortController()
+    fetch('/api/LocationHistory', { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('โหลดประวัติสถานที่ไม่สำเร็จ')
+        const data: unknown = await response.json()
+        if (!Array.isArray(data)) throw new Error('รูปแบบประวัติสถานที่ไม่ถูกต้อง')
+        setLocationHistory(data as LocationHistory[])
+        setHistoryError('')
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) setHistoryError(error instanceof Error ? error.message : 'เชื่อมต่อ API ไม่สำเร็จ')
+      })
+    return () => controller.abort()
+  }, [typeFilter, statusId])
+  const filteredHistory = useMemo(() => {
+    const term = query.trim().toLocaleLowerCase()
+    return locationHistory.filter((entry) => !term ||
+      [entry.history_id, entry.device_id, entry.location_id, entry.department_snapshot,
+        entry.building_snapshot, entry.floor_snapshot, entry.recorded_at]
+        .some((value) => String(value ?? '').toLocaleLowerCase().includes(term)))
+  }, [locationHistory, query])
   const selected = filtered.find((item) => item.id === selectedId) ?? filtered[0]
 
   const openAddContract = () => {
@@ -293,15 +329,16 @@ function Home() {
   }
   return <>
     <Box className="app-shell">
-      <Navbar />
+      <Navbar activeTab={navbarTab} onTabChange={setNavbarTab} />
+      {navbarTab === 'registry' ? (
       <Box component="main" className="workspace">
         <Paper variant="outlined" className="search-panel">
           <Box className="search-row"><TextField fullWidth value={query} onChange={(event) => setQuery(event.target.value)} placeholder="ค้นหารหัสครุภัณฑ์, Serial Number หรือหน่วยงาน" slotProps={{ htmlInput: { 'aria-label': 'ค้นหาอุปกรณ์' }, input: { startAdornment: <InputAdornment position="start"><SearchRounded color="action" /></InputAdornment> } }} />
             <Button variant="text" startIcon={<RestartAltRounded />} onClick={() => { setQuery(''); setTypeFilter('equipment'); setDeviceTypeFilter('all') }} className="reset-button">ล้างตัวกรอง</Button>
           </Box>
           <Stack direction="row" alignItems="center" justifyContent="space-between" flexWrap="wrap" gap={1.5}>
-            <Tabs value={typeFilter} onChange={(_, value: string) => setTypeFilter(value)} aria-label="กรองรายการ" className="type-tabs"><Tab value="equipment" label="Notebook / All-in-One" /><Tab value="locations" label="Locations" /><Tab value="contracts" label="Contracts" /></Tabs>
-            <Typography variant="body2" color="text.secondary">พบ <b>{typeFilter === 'locations' ? filteredLocations.length : typeFilter === 'contracts' ? filteredContracts.length : filtered.length}</b> รายการ</Typography>
+            <Tabs value={typeFilter} onChange={(_, value: string) => setTypeFilter(value)} aria-label="กรองรายการ" className="type-tabs"><Tab value="equipment" label="Notebook / All-in-One" /><Tab value="locations" label="Locations" /><Tab value="contracts" label="Contracts" /><Tab value="history" label="Location History" /></Tabs>
+            <Typography variant="body2" color="text.secondary">พบ <b>{typeFilter === 'history' ? filteredHistory.length : typeFilter === 'locations' ? filteredLocations.length : typeFilter === 'contracts' ? filteredContracts.length : filtered.length}</b> รายการ</Typography>
           </Stack>
         </Paper>
 
@@ -309,7 +346,25 @@ function Home() {
         {deviceError && <Alert severity="error" className="notice">{deviceError}</Alert>}
         {loadingDevices && <Alert severity="info" className="notice">กำลังโหลดข้อมูลจาก SQLite…</Alert>}
         <Box className="content-grid">
-          {typeFilter === 'contracts' ? (
+          {typeFilter === 'history' ? (
+            <Paper variant="outlined" className="equipment-panel">
+              <Box className="panel-heading"><Typography variant="h6" className="section-title">ประวัติสถานที่</Typography></Box>
+              {historyError && <Alert severity="error">{historyError}</Alert>}
+              <Box sx={{ overflowX: 'auto' }}>
+                <table className="equipment-table">
+                  <thead><tr><th>History ID</th><th>รหัสอุปกรณ์</th><th>Location ID</th><th>หน่วยงาน</th><th>อาคาร</th><th>ชั้น</th><th>วันที่บันทึก</th></tr></thead>
+                  <tbody>{filteredHistory.map((entry) => (
+                    <tr key={entry.history_id}>
+                      <td>{entry.history_id}</td><td>{entry.device_id}</td><td>{entry.location_id}</td>
+                      <td>{entry.department_snapshot}</td><td>{entry.building_snapshot}</td>
+                      <td>{entry.floor_snapshot}</td><td>{entry.recorded_at}</td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+                {!historyError && filteredHistory.length === 0 && <Typography sx={{ p: 2 }}>ไม่พบประวัติสถานที่</Typography>}
+              </Box>
+            </Paper>
+          ) : typeFilter === 'contracts' ? (
             <Paper variant="outlined" className="equipment-panel">
               <Box className="panel-heading" sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
                 <Typography variant="h6" className="section-title">สัญญา</Typography>
@@ -356,9 +411,10 @@ function Home() {
             </Paper>
           ) : !loadingDevices && !deviceError && <Tableassets equipment={filtered} selectedId={selected?.id} onSelect={selectEquipment} onOpenMenu={openMenu} onAddEquipment={() => setAddFormOpen(true)} deviceTypeFilter={deviceTypeFilter} onDeviceTypeFilterChange={setDeviceTypeFilter} />}
 
-          {typeFilter !== 'locations' && typeFilter !== 'contracts' && filtered.length === 0 && <Paper variant="outlined" className="no-selection"><DevicesRounded /><Typography variant="h6">ไม่พบอุปกรณ์ที่ค้นหา</Typography><Typography variant="body2" color="text.secondary">ปรับคำค้นหาหรือตัวกรองเพื่อดูรายการ</Typography></Paper>}
+          {typeFilter === 'equipment' && filtered.length === 0 && <Paper variant="outlined" className="no-selection"><DevicesRounded /><Typography variant="h6">ไม่พบอุปกรณ์ที่ค้นหา</Typography><Typography variant="body2" color="text.secondary">ปรับคำค้นหาหรือตัวกรองเพื่อดูรายการ</Typography></Paper>}
         </Box>
       </Box>
+      ) : <BlogPage />}
     </Box>
 
     <Menu anchorEl={contractAnchor} open={Boolean(contractAnchor)} onClose={() => setContractAnchor(null)}>
@@ -415,7 +471,18 @@ function Home() {
       <DialogTitle>สถานะและประวัติตำแหน่ง</DialogTitle>
       <DialogContent dividers>
         {equipment.find((item) => item.id === statusId) && <InspectorPanel
-          item={equipment.find((item) => item.id === statusId)!}
+          item={{
+            ...equipment.find((item) => item.id === statusId)!,
+            history: locationHistory
+              .filter((entry) => String(entry.device_id) === String(statusId))
+              .sort((a, b) => (Date.parse(b.recorded_at) || 0) - (Date.parse(a.recorded_at) || 0))
+              .map((entry) => ({
+                department: entry.department_snapshot ?? '-',
+                building: entry.building_snapshot ?? '-',
+                floor: String(entry.floor_snapshot ?? '-'),
+                room: '', holder: '-', at: entry.recorded_at ?? '-', by: '-',
+              })),
+          }}
           moveForm={moveForm}
           moveOpen={moveOpen}
           onMoveFormChange={setMoveForm}

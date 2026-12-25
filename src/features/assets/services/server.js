@@ -31,41 +31,6 @@ app.get('/api/device', (_req, res) => {
     }
 })
 
-app.post('/api/device', (req, res) => {
-    const { device_id, serial_number, device_type, contract_id, current_location_id } = req.body ?? {}
-    if (![device_id, serial_number, device_type, current_location_id].every(
-        value => typeof value === 'string' && value.trim()
-    ) || !['Notebook', 'All-in-One'].includes(device_type) || device_id.trim() === 'device_id' ||
-        (contract_id != null && typeof contract_id !== 'string')) {
-        return res.status(400).json({ error: 'กรุณากรอกข้อมูลอุปกรณ์ให้ครบ' })
-    }
-    const device = {
-        device_id: device_id.trim(), serial_number: serial_number.trim(), device_type,
-        contract_id: contract_id?.trim() || '', current_location_id: current_location_id.trim(),
-        current_location_updated_at: new Date().toISOString(),
-    }
-    try {
-        const insert = db.transaction(() => {
-            if (db.prepare('SELECT 1 FROM Devices WHERE field1 = ?').get(device.device_id)) return 'duplicate'
-            if (!db.prepare("SELECT 1 FROM Locations WHERE field1 = ? AND field1 <> 'location_id'").get(device.current_location_id)) return 'location'
-            if (device.contract_id && !db.prepare("SELECT 1 FROM Contracts WHERE field1 = ? AND field1 <> 'contract_id'").get(device.contract_id)) return 'contract'
-            db.prepare(`INSERT INTO Devices (field1, field2, field3, field4, field5, field6, field7, field8)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(device.device_id, device.serial_number, device.device_type,
-                device.contract_id, device.current_location_id, device.current_location_updated_at,
-                device.current_location_updated_at, device.current_location_updated_at)
-            return 'ok'
-        })
-        const result = insert.immediate()
-        if (result === 'duplicate') return res.status(409).json({ error: 'รหัสอุปกรณ์นี้มีอยู่แล้ว' })
-        if (result === 'location') return res.status(400).json({ error: 'ไม่พบสถานที่ที่เลือก' })
-        if (result === 'contract') return res.status(400).json({ error: 'ไม่พบสัญญาที่เลือก' })
-        res.status(201).json(device)
-    } catch (error) {
-        console.error(error)
-        res.status(500).json({ error: 'เพิ่มอุปกรณ์ไม่สำเร็จ' })
-    }
-})
-
 app.delete('/api/device/:id', (req, res) => {
     const deviceId = req.params.id
     if (!deviceId || deviceId === 'device_id') {
@@ -188,86 +153,171 @@ app.get('/api/Contracts', (_req, res) => {
     field4 AS start_date,
     field5 AS end_date
   FROM Contracts
-  WHERE field1 <> 'contract_id'
     `).all()
 
         res.json(contracts)
     } catch (error) {
         console.error(error)
-        res.status(500).json({ error: 'อ่านข้อมูล Contracts ไม่สำเร็จ' })
+        res.status(500).json({ error: 'อ่านข้อมูล Locations ไม่สำเร็จ' })
     }
 })
-
-app.post('/api/contracts', (req, res) => {
-    const { contract_id, contract_number, vendor_name, start_date, end_date } = req.body ?? {}
-    if (![contract_id, contract_number, vendor_name, start_date, end_date]
-        .every(value => typeof value === 'string' && value.trim()) || contract_id.trim() === 'contract_id') {
-        return res.status(400).json({ error: 'กรุณากรอกข้อมูลสัญญาให้ครบ' })
-    }
-    const contract = {
-        contract_id: contract_id.trim(), contract_number: contract_number.trim(), vendor_name: vendor_name.trim(),
-        start_date: start_date.trim(), end_date: end_date.trim(),
-    }
+app.get('/api/LocationHistory', (_req, res) => {
     try {
-        const insert = db.transaction(() => {
-            if (db.prepare('SELECT 1 FROM Contracts WHERE field1 = ? LIMIT 1').get(contract.contract_id)) return false
-            db.prepare('INSERT INTO Contracts (field1, field2, field3, field4, field5) VALUES (?, ?, ?, ?, ?)')
-                .run(contract.contract_id, contract.contract_number, contract.vendor_name, contract.start_date, contract.end_date)
-            return true
-        })
-        if (!insert.immediate()) return res.status(409).json({ error: 'รหัสสัญญานี้มีอยู่แล้ว' })
-        res.status(201).json(contract)
+        const LocationHistory = db.prepare(`
+       SELECT
+    field1 AS history_id,
+    field2 AS device_id,
+    field3 AS location_id,
+    field4 AS department_snapshot,
+    field5 AS building_snapshot,
+    field6 AS floor_snapshot,
+    field7 AS recorded_at
+  FROM LocationHistory
+  WHERE field1 <> 'history_id'
+    `).all()
+
+        res.json(LocationHistory)
     } catch (error) {
         console.error(error)
-        res.status(500).json({ error: 'เพิ่มสัญญาไม่สำเร็จ' })
+        res.status(500).json({ error: 'อ่านประวัติสถานที่ไม่สำเร็จ' })
     }
 })
+const names = ['id', 'title', 'device_model', 'symptoms', 'cause', 'solution', 'warnings',
+    'author_id', 'updated_by', 'created_at', 'updated_at']
 
-app.put('/api/contracts/:id', (req, res) => {
-    const { contract_number, vendor_name, start_date, end_date } = req.body ?? {}
-    if (req.params.id === 'contract_id' || ![contract_number, vendor_name, start_date, end_date]
-        .every(value => typeof value === 'string' && value.trim())) {
-        return res.status(400).json({ error: 'กรุณากรอกข้อมูลสัญญาให้ครบ' })
+function registerRepairArticles(app, db) {
+    const columns = () => {
+        const available = new Set(db.prepare('PRAGMA table_info(repair_articles)').all().map(c => c.name))
+        const result = available.has('id') ? names : names.map((_, i) => 'field' + (i + 1))
+        if (!result.every(name => available.has(name))) throw new Error('repair_articles schema ไม่ครบ')
+        return result
     }
-    const contract = {
-        contract_id: req.params.id, contract_number: contract_number.trim(),
-        vendor_name: vendor_name.trim(), start_date: start_date.trim(), end_date: end_date.trim(),
+    const hasImages = () => Boolean(db.prepare(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'repair_article_images'"
+    ).get())
+    const select = (cols) => 'SELECT ' + cols.map((col, i) => col + ' AS ' + names[i]).join(', ') +
+        ' FROM repair_articles WHERE ' + cols[0] + " <> 'id'"
+    const getArticle = (cols, id) => {
+        const row = db.prepare(select(cols) + ' AND ' + cols[0] + ' = ?').get(id)
+        if (!row) return null
+        row.images = hasImages() ? db.prepare(
+            'SELECT file_path, caption FROM repair_article_images WHERE article_id = ? ORDER BY position'
+        ).all(String(row.id)) : []
+        return row
     }
-    try {
-        const result = db.prepare(`
-            UPDATE Contracts SET field2 = ?, field3 = ?, field4 = ?, field5 = ?
-            WHERE field1 = ? AND field1 <> 'contract_id'
-        `).run(contract.contract_number, contract.vendor_name, contract.start_date, contract.end_date, contract.contract_id)
-        if (!result.changes) return res.status(404).json({ error: 'ไม่พบสัญญา' })
-        res.json(contract)
-    } catch (error) {
+    const saveImages = (id, images) => {
+        if (images === undefined) return
+        if (!images.length && !hasImages()) return
+        db.exec('CREATE TABLE IF NOT EXISTS repair_article_images (' +
+            'article_id TEXT NOT NULL, position INTEGER NOT NULL, file_path TEXT NOT NULL, ' +
+            'caption TEXT NOT NULL, PRIMARY KEY (article_id, position))')
+        db.prepare('DELETE FROM repair_article_images WHERE article_id = ?').run(String(id))
+        const insert = db.prepare('INSERT INTO repair_article_images (article_id, position, file_path, caption) VALUES (?, ?, ?, ?)')
+        images.forEach((image, position) => insert.run(String(id), position, image.file_path, image.caption))
+    }
+    const parseBody = (body) => {
+        if (!body || typeof body !== 'object') return null
+        const required = ['title', 'device_model', 'symptoms', 'cause']
+        if (!required.every(key => typeof body[key] === 'string' && body[key].trim())) return null
+        const solution = Array.isArray(body.solution) && body.solution.every(s => typeof s === 'string')
+            ? body.solution.join('\n') : body.solution
+        if (typeof solution !== 'string' || !solution.trim()) return null
+        if (body.warnings != null && typeof body.warnings !== 'string') return null
+        if (['author_id', 'updated_by'].some(key => body[key] != null &&
+            typeof body[key] !== 'string' && typeof body[key] !== 'number')) return null
+        if (body.images !== undefined && (!Array.isArray(body.images) || !body.images.every(image =>
+            image && typeof image.file_path === 'string' && image.file_path.trim() &&
+            (image.caption == null || typeof image.caption === 'string')))) return null
+        return {
+            ...Object.fromEntries(required.map(key => [key, body[key].trim()])),
+            solution: solution.trim(), warnings: (body.warnings ?? '').trim(),
+            author_id: body.author_id == null ? null : String(body.author_id),
+            updated_by: body.updated_by == null ? null : String(body.updated_by),
+            images: body.images?.map(image => ({ file_path: image.file_path.trim(), caption: (image.caption ?? '').trim() })),
+        }
+    }
+    const now = () => new Date().toISOString().slice(0, 19).replace('T', ' ')
+    const fail = (res, error) => {
         console.error(error)
-        res.status(500).json({ error: 'แก้ไขสัญญาไม่สำเร็จ' })
+        return res.status(500).json({ error: 'จัดการบทความซ่อมไม่สำเร็จ' })
     }
-})
+    app.get('/api/repair_articles', (_req, res) => {
+        try {
+            const cols = columns()
+            const rows = db.prepare(select(cols)).all()
+            const imageRows = hasImages() ? db.prepare(
+                'SELECT article_id, file_path, caption FROM repair_article_images ORDER BY position'
+            ).all() : []
+            const images = new Map()
+            for (const { article_id, file_path, caption } of imageRows) {
+                if (!images.has(article_id)) images.set(article_id, [])
+                images.get(article_id).push({ file_path, caption })
+            }
+            res.json(rows.map(row => ({ ...row, images: images.get(String(row.id)) ?? [] })))
+        } catch (error) { fail(res, error) }
+    })
+    app.get('/api/repair_articles/:id', (req, res) => {
+        try {
+            const row = getArticle(columns(), req.params.id)
+            return row ? res.json(row) : res.status(404).json({ error: 'ไม่พบบทความ' })
+        } catch (error) { fail(res, error) }
+    })
+    app.post('/api/repair_articles', (req, res) => {
+        const body = parseBody(req.body)
+        if (!body) return res.status(400).json({ error: 'กรุณากรอกข้อมูลบทความให้ครบถ้วน' })
+        try {
+            const row = db.transaction(() => {
+                const cols = columns()
+                const max = db.prepare('SELECT MAX(CAST(' + cols[0] + ' AS INTEGER)) AS n FROM repair_articles ' +
+                    "WHERE " + cols[0] + " <> 'id' AND " + cols[0] + " NOT GLOB '*[^0-9]*'").get().n ?? 0
+                const id = String(max + 1)
+                const timestamp = now()
+                db.prepare('INSERT INTO repair_articles (' + cols.join(', ') + ') VALUES (' +
+                    cols.map(() => '?').join(', ') + ')').run(
+                    id, body.title, body.device_model, body.symptoms, body.cause, body.solution,
+                    body.warnings, body.author_id, body.updated_by ?? body.author_id, timestamp, timestamp
+                )
+                saveImages(id, body.images)
+                return getArticle(cols, id)
+            }).immediate()
+            res.status(201).json(row)
+        } catch (error) { fail(res, error) }
+    })
+    app.put('/api/repair_articles/:id', (req, res) => {
+        const body = parseBody(req.body)
+        if (!body) return res.status(400).json({ error: 'กรุณากรอกข้อมูลบทความให้ครบถ้วน' })
+        try {
+            const row = db.transaction(() => {
+                const cols = columns()
+                const old = getArticle(cols, req.params.id)
+                if (!old) return null
+                db.prepare('UPDATE repair_articles SET ' + cols.slice(1, 7).map(col => col + ' = ?').join(', ') +
+                    ', ' + cols[8] + ' = ?, ' + cols[10] + ' = ? WHERE ' + cols[0] + ' = ?').run(
+                    body.title, body.device_model, body.symptoms, body.cause, body.solution, body.warnings,
+                    body.updated_by ?? old.updated_by, now(), old.id
+                )
+                saveImages(old.id, body.images)
+                return getArticle(cols, old.id)
+            }).immediate()
+            return row ? res.json(row) : res.status(404).json({ error: 'ไม่พบบทความ' })
+        } catch (error) { fail(res, error) }
+    })
+    app.delete('/api/repair_articles/:id', (req, res) => {
+        try {
+            const deleted = db.transaction(() => {
+                const cols = columns()
+                const row = getArticle(cols, req.params.id)
+                if (!row) return false
+                db.prepare('DELETE FROM repair_articles WHERE ' + cols[0] + ' = ?').run(row.id)
+                if (hasImages()) db.prepare('DELETE FROM repair_article_images WHERE article_id = ?').run(String(row.id))
+                return true
+            }).immediate()
+            return deleted ? res.json({ message: 'ลบบทความแล้ว' }) : res.status(404).json({ error: 'ไม่พบบทความ' })
+        } catch (error) { fail(res, error) }
+    })
+}
 
-const deleteContract = db.transaction((id) => {
-    const header = db.prepare('SELECT * FROM Devices LIMIT 1').get()
-    const column = Object.keys(header ?? {}).find(name => header[name] === 'contract_id')
-    if (!column) throw new Error('Missing contract_id in Devices')
-    if (db.prepare(`SELECT 1 FROM Devices WHERE "${column}" = ? LIMIT 1`).get(id)) return 'in-use'
-    const result = db.prepare("DELETE FROM Contracts WHERE field1 = ? AND field1 <> 'contract_id'").run(id)
-    return result.changes ? 'deleted' : 'missing'
-})
-
-app.delete('/api/contracts/:id', (req, res) => {
-    if (req.params.id === 'contract_id') return res.status(400).json({ error: 'รหัสสัญญาไม่ถูกต้อง' })
-    try {
-        const result = deleteContract(req.params.id)
-        if (result === 'in-use') return res.status(409).json({ error: 'สัญญานี้ถูกอ้างอิงโดยอุปกรณ์ จึงลบไม่ได้' })
-        if (result === 'missing') return res.status(404).json({ error: 'ไม่พบสัญญา' })
-        res.json({ message: 'ลบสัญญาแล้ว' })
-    } catch (error) {
-        console.error(error)
-        res.status(500).json({ error: 'ลบสัญญาไม่สำเร็จ' })
-    }
-})
-
+registerRepairArticles(app, db)
 app.listen(port, () => {
     console.log(`API พร้อมใช้งานที่ http://localhost:${port}`)
 })

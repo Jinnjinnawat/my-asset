@@ -47,9 +47,9 @@ export type Equipment = {
 }
 
 type TableassetsProps = {
+  onAddEquipment?: () => void
   deviceTypeFilter: 'all' | Equipment['type']
   onDeviceTypeFilterChange: (value: 'all' | Equipment['type']) => void
-  onAddEquipment?: () => void
   equipment: Equipment[]
   selectedId?: string
   onSelect: (id: string) => void
